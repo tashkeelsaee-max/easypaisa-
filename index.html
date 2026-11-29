@@ -1,3 +1,134 @@
+  var pinFlowMode = 'login'; // 'login' | 'verify_old' | 'set_new'
+  var verifiedResetAccountNum = '';
+
+  function setPinModalMode(mode, subText){
+    pinFlowMode = mode;
+    pinBuffer = '';
+    renderPinBoxes(false);
+
+    var titleEl = document.getElementById('pinModalTitle');
+    var subEl = document.getElementById('pinModalSub');
+    var loginActs = document.getElementById('pinLoginActions');
+    var resetActs = document.getElementById('pinResetActions');
+
+    if(mode === 'login'){
+      if(titleEl) titleEl.textContent = 'Enter Your 5 Digit PIN';
+      if(subEl){ subEl.hidden = true; subEl.textContent = ''; }
+      if(loginActs) loginActs.hidden = false;
+      if(resetActs) resetActs.hidden = true;
+    }else if(mode === 'verify_old'){
+      if(titleEl) titleEl.textContent = 'Enter Old 5-Digit PIN';
+      if(subEl){
+        subEl.hidden = false;
+        subEl.textContent = subText || 'Naya PIN set karne ke liye pehle purana PIN daalein';
+      }
+      if(loginActs) loginActs.hidden = true;
+      if(resetActs) resetActs.hidden = false;
+    }else if(mode === 'set_new'){
+      if(titleEl) titleEl.textContent = 'Create New 5-Digit PIN';
+      if(subEl){
+        subEl.hidden = false;
+        subEl.textContent = subText || 'Apna naya 5-digit PIN daalein';
+      }
+      if(loginActs) loginActs.hidden = true;
+      if(resetActs) resetActs.hidden = false;
+    }
+  }
+
+  function startForgotPinFlow(){
+    verifiedResetAccountNum = '';
+    setPinModalMode('verify_old', 'Pehle apna purana 5-digit PIN verify karein');
+  }
+
+  function cancelForgotPinFlow(){
+    verifiedResetAccountNum = '';
+    setPinModalMode('login');
+  }
+
+  function submitPinEntry(){
+    if(pinBuffer.length < 5){
+      haptic([30, 40, 30]);
+      toast('5-digit PIN mukammal daalein');
+      renderPinBoxes(true);
+      return;
+    }
+
+    // Step 1: Purana PIN check karein
+    if(pinFlowMode === 'verify_old'){
+      var matchedOld = findAccountByPin(pinBuffer);
+      if(!matchedOld){
+        haptic([40, 50, 40]);
+        renderPinBoxes(true);
+        toast('Purana PIN galat hai — sahi purana PIN daalein');
+        setTimeout(function(){ pinBuffer = ''; renderPinBoxes(false); }, 360);
+        return;
+      }
+      verifiedResetAccountNum = matchedOld.num;
+      haptic([15, 30, 15]);
+      toast('Purana PIN verify ho gaya! Ab naya PIN daalein');
+      setPinModalMode('set_new', matchedOld.acc.name + ' ke liye naya 5-digit PIN set karein');
+      return;
+    }
+
+    // Step 2: Naya PIN save karein aur login karein
+    if(pinFlowMode === 'set_new'){
+      var targetAcc = ACCOUNTS[verifiedResetAccountNum];
+      if(!targetAcc){
+        cancelForgotPinFlow();
+        return;
+      }
+      if(pinBuffer === targetAcc.pin){
+        haptic([30, 40, 30]);
+        renderPinBoxes(true);
+        toast('Naya PIN purane PIN se mukhtalif hona chahiye');
+        setTimeout(function(){ pinBuffer = ''; renderPinBoxes(false); }, 360);
+        return;
+      }
+      // Check karein ke kisi aur account ka same PIN na ho
+      var conflict = findAccountByPin(pinBuffer);
+      if(conflict && conflict.num !== verifiedResetAccountNum){
+        haptic([30, 40, 30]);
+        renderPinBoxes(true);
+        toast('Ye PIN pehle se istemal mein hai, koi aur 5 digits chunein');
+        setTimeout(function(){ pinBuffer = ''; renderPinBoxes(false); }, 360);
+        return;
+      }
+
+      saveCustomPin(verifiedResetAccountNum, pinBuffer);
+      var loginNum = verifiedResetAccountNum;
+      verifiedResetAccountNum = '';
+      pinFlowMode = 'login';
+      toast('Naya PIN save ho gaya!');
+      completeAccountLogin(loginNum, ACCOUNTS[loginNum]);
+      return;
+    }
+
+    // Normal Login Flow
+    var matched = findAccountByPin(pinBuffer);
+    if(!matched){
+      haptic([40, 50, 40]);
+      renderPinBoxes(true);
+      toast('Galat 5-digit PIN hai — dobara koshish karein');
+      setTimeout(function(){ pinBuffer = ''; renderPinBoxes(false); }, 360);
+      return;
+    }
+    completeAccountLogin(matched.num, matched.acc);
+  }
+
+  function openSignInModal(){
+    getAudioCtx();
+    verifiedResetAccountNum = '';
+    setPinModalMode('login');
+    updateFpUi();
+    document.getElementById('signInModal').classList.add('show');
+  }
+
+  function closeSignInModal(){
+    pinBuffer = '';
+    pinFlowMode = 'login';
+    verifiedResetAccountNum = '';
+    document.getElementById('signInModal').classList.remove('show');
+  }
 <!doctype html>
 <html lang="en" data-theme="light">
 <head>
