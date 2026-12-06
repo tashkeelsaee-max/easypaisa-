@@ -3255,7 +3255,7 @@
         return '<div class="notif-item'+(n.unread?' unread':'')+'">' +
           '<div class="notif-ic"><img src="icon-192.png" alt="e" onerror="this.outerHTML=\'e\'"></div>' +
           '<div class="notif-body"><b>'+n.title+'</b><p>'+cleanMsg+'</p><small>'+timeStr+'</small></div>' +
-          (n.amt ? '<div class="notif-amt num">+ Rs. '+Number(n.amt).toLocaleString('en-PK')+'</div>' : '') +
+          (n.amt ? '<div class="notif-amt num">'+fmt(n.amt)+'</div>' : '') +
         '</div>';
       }).join('');
     }
@@ -3267,662 +3267,702 @@
   function closeNotifSheet(){ document.getElementById('notifSheet').classList.remove('show'); }
 
   function seed(){
-    var d=Date.now(),H=3600000,D=86400000;
-    if(ME_NUM==='03445488142'){
-      tx=[
-        {id:'s1',txid:'42068808141',dir:'out',title:'Money Transfer',sub:'Sami',amt:100,icon:'↑',time:d-1*D-2*H,name:'Sami',number:'03025551122'},
-        {id:'s2',txid:'42068751204',dir:'out',title:'Money Transfer',sub:'Muhammad Taha Shahid',amt:5000,icon:'↑',time:d-2*D,name:'Muhammad Taha Shahid',number:'03262879808'},
-        {id:'s3',txid:'42068610492',dir:'in',title:'Money Received',sub:'Tashkeel Ahmad',amt:25000,icon:'↓',time:d-3*D-1*H,name:'Tashkeel Ahmad',number:'03239099954'},
-        {id:'s4',txid:'42068532198',dir:'in',title:'Money Received',sub:'Muhammad Talha',amt:300,icon:'↓',time:d-3*D-4*H,name:'Muhammad Talha',number:'03112223344'},
-        {id:'s5',txid:'42068499812',dir:'out',title:'Money Transfer',sub:'Tashkeel Ahmad',amt:200,icon:'↑',time:d-3*D-7*H,name:'Tashkeel Ahmad',number:'03239099954'},
-        {id:'s6',txid:'42068344109',dir:'in',title:'Money Received',sub:'Nasir Jamal',amt:50,icon:'↓',time:d-6*D,name:'Nasir Jamal',number:'03001234501'},
-        {id:'s7',txid:'42068190443',dir:'out',title:'Money Transfer',sub:'Noman Hamza',amt:12000,icon:'↑',time:d-9*D,name:'Noman Hamza',number:'03451234504'}
-      ];
-    }else if(ME_NUM==='03239099954'){
-      tx=[
-        {id:'t1',txid:'52068808141',dir:'in',title:'Money Received',sub:'Mrs Tashkeel Saee',amt:200,icon:'↓',time:d-1*D-2*H,name:'Mrs Tashkeel Saee',number:'03445488142'},
-        {id:'t2',txid:'52068751204',dir:'out',title:'Money Transfer',sub:'Mrs Tashkeel Saee',amt:25000,icon:'↑',time:d-3*D-1*H,name:'Mrs Tashkeel Saee',number:'03445488142'},
-        {id:'t3',txid:'52068610492',dir:'in',title:'Money Received',sub:'Nasir Jamal',amt:15000,icon:'↓',time:d-5*D,name:'Nasir Jamal',number:'03001234501'}
-      ];
+    var d=Date.now(),day=864e5;
+    tx=[
+      {id:'t1',txid:'100851997542',dir:'out',title:'Received by Nasir Jamal',sub:'03001234501 · Easypaisa',amt:2500,icon:'💸',time:d-2*day,name:'Nasir Jamal',number:'03001234501'},
+      {id:'t2',txid:'100849882110',dir:'in',title:'Added from Linked Bank',sub:'Bank Transfer · Completed',amt:12000,icon:'🏦',time:d-2*day-36e5,name:'Linked Bank Account',number:ME_NUM},
+      {id:'t3',txid:'100842119004',dir:'out',title:'Jazz Prepaid Load',sub:'03011234505 · Mobile Load',amt:500,icon:'📱',time:d-4*day,name:'Ayesha Bibi',number:'03011234505'},
+      {id:'t4',txid:'100838990412',dir:'out',title:'K-Electric Bill',sub:'Ref 88412039 · Utility',amt:4350,icon:'⚡',time:d-6*day,name:'K-Electric',number:'88412039'}
+    ];
+    notifs=[];
+  }
+
+  function initials(s){return (s||'MS').trim().split(/\s+/).map(function(w){return w[0]||'';}).join('').slice(0,2).toUpperCase()||'MS';}
+
+  function setAvatarContent(el, name, photoUrl){
+    if(!el) return;
+    if(photoUrl){
+      el.innerHTML='<img src="'+photoUrl+'" alt="'+name+'">';
     }else{
-      tx=[
-        {id:'u1',txid:'62068808141',dir:'in',title:'Money Received',sub:'Easypaisa Account',amt:5000,icon:'↓',time:d-2*D,name:'Easypaisa Account',number:'03445488142'}
-      ];
+      el.textContent=initials(name);
     }
   }
 
   function applyProfile(){
-    var ini=initials(ME_NAME);
-    var avTop=document.getElementById('avatarInit');
-    var avProf=document.getElementById('profAv');
-    var avEdt=document.getElementById('edtAv');
-    if(ME_PHOTO){
-      avTop.innerHTML='<img src="'+ME_PHOTO+'" alt="dp">';
-      avProf.innerHTML='<img src="'+ME_PHOTO+'" alt="dp">';
-      if(avEdt) avEdt.innerHTML='<img src="'+ME_PHOTO+'" alt="dp">';
-    }else{
-      avTop.textContent=ini;
-      avProf.textContent=ini;
-      if(avEdt) avEdt.textContent=ini;
-    }
+    var init=initials(ME_NAME);
+    setAvatarContent(document.getElementById('avatarInit'),ME_NAME,ME_PHOTO);
+    setAvatarContent(document.getElementById('profAv'),ME_NAME,ME_PHOTO);
+    setAvatarContent(document.getElementById('edtAv'),ME_NAME,ME_PHOTO);
     document.getElementById('profName').textContent=ME_NAME.toUpperCase();
     document.getElementById('profNum').textContent=ME_NUM;
     document.getElementById('profEmail').textContent=ME_EMAIL;
-    var profIban = document.getElementById('profIbanTxt');
-    if(profIban) profIban.textContent = getIbanForNumber(ME_NUM);
+    var ibanEl = document.getElementById('profIbanTxt');
+    if(ibanEl) ibanEl.textContent = getIbanForNumber(ME_NUM);
     updateAuthUI();
+    updateFpUi();
   }
 
   function openEditProfile(){
     if(!isSignedIn){ openSignInModal(); return; }
+    setAvatarContent(document.getElementById('edtAv'),ME_NAME,ME_PHOTO);
     document.getElementById('edtEmail').value=ME_EMAIL||'';
-    applyProfile();
     go('editProfile');
   }
-  function pickDevicePhoto(){ document.getElementById('photoFileInput').click(); }
+
+  function pickDevicePhoto(){
+    var inp=document.getElementById('photoFileInput');
+    if(inp){ inp.value=''; inp.click(); }
+  }
+
   function onPhotoPicked(ev){
-    var file=ev.target.files&&ev.target.files[0];
+    var file=ev && ev.target && ev.target.files && ev.target.files[0];
     if(!file) return;
     var reader=new FileReader();
     reader.onload=function(e){
       var img=new Image();
       img.onload=function(){
-        var size=220,canvas=document.createElement('canvas');
-        canvas.width=size;canvas.height=size;
-        var ctx=canvas.getContext('2d');
+        var c=document.createElement('canvas');
+        var sz=240; c.width=sz; c.height=sz;
+        var ctx=c.getContext('2d');
         var minSide=Math.min(img.width,img.height);
-        var sx=(img.width-minSide)/2,sy=(img.height-minSide)/2;
-        ctx.drawImage(img,sx,sy,minSide,minSide,0,0,size,size);
-        ME_PHOTO=canvas.toDataURL('image/jpeg',0.82);
-        applyProfile();
-        save();
-        toast('Profile picture update ho gayi');
+        var sx=(img.width-minSide)/2, sy=(img.height-minSide)/2;
+        ctx.drawImage(img,sx,sy,minSide,minSide,0,0,sz,sz);
+        ME_PHOTO=c.toDataURL('image/jpeg',0.85);
+        setAvatarContent(document.getElementById('edtAv'),ME_NAME,ME_PHOTO);
+        toast('Photo select ho gayi');
       };
       img.src=e.target.result;
     };
     reader.readAsDataURL(file);
-    ev.target.value='';
   }
-  function saveProfileEdits(){
-    var em=document.getElementById('edtEmail').value.trim();
-    if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){
-      toast('Sahi email address likhein');return;
+
+  function continueWithGoogle(){
+    var suggested=ME_EMAIL && ME_EMAIL.indexOf('@')>0?ME_EMAIL:'Mrstashkeelsaee@gmail.com';
+    var picked=prompt('Google Account Email chunein ya likhein:',suggested);
+    if(picked!==null && picked.trim()){
+      ME_EMAIL=picked.trim();
+      document.getElementById('edtEmail').value=ME_EMAIL;
+      toast('Google account linked: '+ME_EMAIL);
     }
+  }
+
+  function saveProfileEdits(){
+    var em=(document.getElementById('edtEmail').value||'').trim();
     if(em) ME_EMAIL=em;
     applyProfile();
     save();
+    toast('Profile save ho gayi');
     go('profile');
-    toast('Profile details save ho gayi');
-  }
-  function continueWithGoogle(){
-    var sug=ME_NAME.toLowerCase().replace(/[^a-z0-9]/g,'')+'@gmail.com';
-    document.getElementById('edtEmail').value=sug;
-    ME_EMAIL=sug;
-    applyProfile();
-    save();
-    toast('Google email link ho gaya');
   }
 
-  var fmt=function(n){return 'Rs. '+Number(n).toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2})};
+  function fmt(n){return 'Rs. '+Number(n||0).toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2});}
+  function fmtPlain(n){
+    var num=Number(n||0);
+    return Number.isInteger(num)?num.toLocaleString('en-PK'):num.toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2});
+  }
+  function newTxId(){return String(Math.floor(1e11+Math.random()*9e11));}
+  function rcptDate(ts){
+    var d=new Date(ts||Date.now());
+    var months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var h=d.getHours(),min=d.getMinutes(),ap=h>=12?'pm':'am'; h=h%12||12;
+    return d.getDate()+' '+months[d.getMonth()]+' '+d.getFullYear()+', '+h+':'+(min<10?'0'+min:min)+' '+ap;
+  }
+
   function renderBal(){
-    document.getElementById('balText').textContent=hidden?'Rs. ••••••':fmt(balance);
-    document.getElementById('hideLbl').textContent=hidden?'Show Balance':'Hide Balance';
-    document.getElementById('hideEye').textContent=hidden?'👁️':'🚫';
-  }
-  function toggleBal(){hidden=!hidden;renderBal()}
-
-  function go(id){
-    var navProtected = (id === 'history' || id === 'profile' || id === 'editProfile' || id === 'securityPrefs' || id === 'easycash');
-    if(navProtected && !isSignedIn){ openSignInModal(); return; }
-    document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active')});
-    document.getElementById(id).classList.add('active');
-    document.getElementById('nav-home').classList.toggle('on',id==='home');
-    document.querySelectorAll('.err').forEach(function(e){e.textContent=''});
-    window.scrollTo(0,0);
-  }
-  function setAmt(id,v){document.getElementById(id).value=v}
-  function initials(n){return n.trim().split(/\s+/).map(function(p){return p[0]}).slice(0,2).join('').toUpperCase()}
-
-  function openSheet(){
-    if(!isSignedIn){ openSignInModal(); return; }
-    document.getElementById('sheet').classList.add('show');
-  }
-  function closeSheet(){document.getElementById('sheet').classList.remove('show')}
-
-  var sendMode='mobile',transferMethod='Easypaisa',selectedWallet='Wallet',walletMode='acc',curName='',curNum='',curPurpose='Others',favChecked=true,lastReceiptData=null;
-  var transferTitles={'Easypaisa':'easypaisa Transfer','Bank':'Bank Transfer','Raast':'Raast Transfer','CNIC':'CNIC Transfer'};
-
-  function setEpTab(tab){
-    var isH = tab === 'history';
-    var sBtn = document.getElementById('epTabSend');
-    var hBtn = document.getElementById('epTabHist');
-    if(sBtn) sBtn.classList.toggle('on', !isH);
-    if(hBtn) hBtn.classList.toggle('on', isH);
-    if(isH) openHistoryWithLoader();
+    if(!isSignedIn){ updateAuthUI(); return; }
+    var balStr=hidden?'Rs. ••••••':fmt(balance);
+    var b=document.getElementById('balText'); if(b) b.textContent=balStr;
+    var a=document.getElementById('availTxt'); if(a) a.textContent=hidden?'Rs. ••••••':fmt(balance);
+    var cb=document.getElementById('cf_bal'); if(cb) cb.textContent='Balance: '+(hidden?'Rs. ••••••':fmt(balance));
+    var hl=document.getElementById('hideLbl'); if(hl) hl.textContent=hidden?'Show Balance':'Hide Balance';
+    var he=document.getElementById('hideEye'); if(he) he.textContent=hidden?'👁️':'🚫';
+    var ecW=document.getElementById('ecWalletBalTxt'); if(ecW) ecW.textContent=hidden?'Rs. ••••••':fmt(balance);
+    updateAuthUI();
   }
 
-  function pickMethod(m){
-    closeSheet();
-    if(m==='Wallet'){
-      selectedWallet='Wallet';
-      document.getElementById('wSearch').value='';
-      renderWalletList();
-      go('walletPick');
-      return;
-    }
-    if(m==='Bank'){
-      transferMethod='Bank';
-      selectedBankItem=null;
-      var inp = document.getElementById('bankSearchInput');
-      if(inp) inp.value='';
-      setBankTab('send');
-      renderBankPickList();
-      go('bankPick');
-      return;
-    }
-    isQrFlow=false; qrBankInfo=null;
-    transferMethod=m;selectedWallet='Wallet';
-    document.getElementById('sendTitle').textContent=transferTitles[m]||'easypaisa Transfer';
-    setEpTab('send');
-    updateEpLogosVisibility();
-    document.getElementById('bankWrap').hidden=true;
-    setMode(m==='CNIC'?'cnic':m==='Raast'?'raast':'mobile');
-    go('send');
-  }
-  function renderWalletList(){
-    var wEl = document.getElementById('wList');
-    if(!wEl) return;
-    var q=(document.getElementById('wSearch').value||'').toLowerCase().trim();
-    var wallets = BANK_DIRECTORY.filter(function(item){
-      var n = (item.name || '').toLowerCase();
-      return n.indexOf('jazzcash') > -1 || n.indexOf('nayapay') > -1 || n.indexOf('sadapay') > -1 ||
-             n.indexOf('upaisa') > -1 || n.indexOf('zindigi') > -1 || n.indexOf('konnect') > -1 ||
-             n.indexOf('alfa') > -1 || n.indexOf('keenu') > -1 || n.indexOf('simsim') > -1 ||
-             n.indexOf('finja') > -1 || n.indexOf('firstpay') > -1 || n.indexOf('opay') > -1 ||
-             n.indexOf('onezapp') > -1 || n.indexOf('payway') > -1 || n.indexOf('yap') > -1 ||
-             n.indexOf('hubpay') > -1 || n.indexOf('aik') > -1 || n.indexOf('digitt') > -1;
-    });
-    if(q){
-      wallets = wallets.filter(function(item){ return (item.name || '').toLowerCase().indexOf(q) > -1; });
-    }
-    if(!wallets.length){
-      wEl.innerHTML = '<div class="empty">Koi wallet nahi mila.</div>';
-      return;
-    }
-    wEl.innerHTML = wallets.map(function(item){
-      var safeName = item.name.replace(/'/g,"\\'");
-      return '<button class="wrow" type="button" onclick="openWalletAcct(\''+safeName+'\')">' +
-        '<span class="wav">'+renderBankBadgeHtml(item)+'</span>' +
-        '<span>'+item.name+'</span>' +
-      '</button>';
-    }).join('');
-  }
-  function openWalletAcct(name){
-    isQrFlow=false; qrBankInfo=null;
-    selectedWallet=name;
-    document.getElementById('waWallet').textContent=name;
-    var waLogoEl = document.getElementById('waLogo');
-    if(name.toLowerCase().indexOf('jazzcash') > -1){
-      waLogoEl.innerHTML = JC_LOGO_IMG;
+  function toggleBal(){if(!isSignedIn){openSignInModal();return;}hidden=!hidden;renderBal();}
+
+  var ptrStartY = 0, ptrPulling = false;
+  document.addEventListener('touchstart', function(e){
+    if(window.scrollY <= 0 && e.touches && e.touches.length === 1){
+      ptrStartY = e.touches[0].clientY;
+      ptrPulling = true;
     }else{
-      waLogoEl.innerHTML = renderWalletLogoHtml(name);
+      ptrPulling = false;
     }
-    document.getElementById('wa_num').value='';document.getElementById('wa_err').textContent='';
-    waMode('acc');go('walletAcct');
-  }
-  function waMode(m){
-    walletMode=m;
-    document.getElementById('waAcc').classList.toggle('on',m==='acc');
-    document.getElementById('waIban').classList.toggle('on',m==='iban');
-    document.getElementById('waNumLbl').textContent=m==='acc'?"Enter Receiver's Account Number":"Enter Receiver's IBAN";
-    document.getElementById('wa_num').placeholder=m==='acc'?'Enter Here':'PK00XXXX0000000000000000';
-  }
-  function walletProceed(){
-    var raw=document.getElementById('wa_num').value.trim();
-    if(walletMode==='acc'&&raw.replace(/[^0-9]/g,'').length<7)return setErr('wa_err','Kam az kam 7 digits ka account number daalein');
-    if(walletMode==='iban'&&raw.replace(/\s+/g,'').length<14)return setErr('wa_err','Sahi IBAN number daalein');
-    isQrFlow=false; qrBankInfo=null;
-    transferMethod='Wallet';
-    curNum=raw;
-    var matchedName = lookupRegisteredEasypaisaName(raw);
-    curName = matchedName || (selectedWallet+' User');
-    curPurpose=document.getElementById('wa_purpose').value;
-    returnScreenAfterAmt = 'walletAcct';
-    openAmountScreen();
-  }
+  }, {passive:true});
 
-  function renderFavs(){
-    ['favRow','favRow2'].forEach(function(id){
-      var el=document.getElementById(id);if(!el)return;
-      el.innerHTML=FAVS.map(function(f,i){
-        return '<button class="fav" type="button" data-i="'+i+'" onclick="pickFav('+i+',\''+id+'\')">' +
-          '<div class="av">'+initials(f.name)+'</div><small>'+f.name+'</small></button>';
-      }).join('');
-    });
-  }
-  function setMode(m){
-    sendMode=m;
-    document.getElementById('segMob').classList.toggle('on',m==='mobile');
-    document.getElementById('segAcc').classList.toggle('on',m==='account');
-    var p={mobile:'Enter or Select Receiver Number',account:'Digital Account Number (10-16 digits)',cnic:'CNIC Number (13 digits)',raast:'Raast ID (Mobile ya IBAN)'};
-    var inp=document.getElementById('s_num');
-    inp.placeholder=p[m]||p.mobile;
-    inp.value='';
-    document.getElementById('s_name').value='';
-    document.querySelectorAll('.fav,.ep-fav').forEach(function(b){b.classList.remove('sel')});
-    resolveRecv();
-  }
-  function pickFav(i,rowId){
-    var f=FAVS[i];
-    if(!f) return;
-    if(rowId==='favRow2'){
-      isQrFlow=false; qrBankInfo=null;
-      transferMethod='Wallet';
-      selectedWallet=f.tag||'Wallet';
-      curName=f.name;
-      curNum=f.num;
-      curPurpose='Others';
-      returnScreenAfterAmt='walletPick';
-      openAmountScreen();
-      return;
-    }
-    setMode(f.tag==='Account'?'account':'mobile');
-    document.getElementById('s_num').value=f.num;
-    document.querySelectorAll('#favRow .ep-fav, #favRow .fav').forEach(function(b){b.classList.toggle('sel',b.dataset.i==i)});
-    resolveRecv();
-  }
-
-  function lookupRegisteredEasypaisaName(rawVal){
-    var digits = String(rawVal || '').replace(/[^0-9]/g, '');
-    if(!digits) return '';
-
-    var norm = digits;
-    if(norm.indexOf('92') === 0 && norm.length === 12){
-      norm = '0' + norm.slice(2);
-    }
-
-    if(ACCOUNTS[digits] && ACCOUNTS[digits].name) return ACCOUNTS[digits].name;
-    if(ACCOUNTS[norm] && ACCOUNTS[norm].name) return ACCOUNTS[norm].name;
-
-    for(var i = 0; i < FAVS.length; i++){
-      var fd = String(FAVS[i].num || '').replace(/[^0-9]/g, '');
-      if(fd && (fd === digits || fd === norm)){
-        return FAVS[i].name;
+  document.addEventListener('touchend', function(e){
+    if(!ptrPulling || !e.changedTouches || !e.changedTouches.length) return;
+    var dy = e.changedTouches[0].clientY - ptrStartY;
+    ptrPulling = false;
+    if(dy > 75 && window.scrollY <= 0){
+      var bar = document.getElementById('ptrBar');
+      if(bar){
+        haptic(15);
+        bar.classList.add('active');
+        setTimeout(function(){
+          bar.classList.remove('active');
+          renderBal();
+          toast('Balance synced');
+        }, 550);
       }
     }
+  }, {passive:true});
 
+  var tTimer;
+  function toast(m){
+    var el=document.getElementById('toast');el.textContent=m;el.classList.add('show');
+    clearTimeout(tTimer);tTimer=setTimeout(function(){el.classList.remove('show');},2400);
+  }
+
+  var scanStream=null,scanTimer=null,scanBusy=false,scanTrack=null,torchOn=false;
+  var detectedPersonName='';
+  var detectedQrRaw='';
+  var detectedQrBank=null;
+  var tesseractWorker=null;
+  var ocrInFlight=false;
+
+  var PERSON_NAME_RE=/\b([A-Z]{2,}(?:\s+[A-Z]{2,}){1,3})\b/;
+  var SKIP_WORDS=/^(EASYPAISA|JAZZCASH|RAAST|QR|CODE|SCAN|PAY|PAYMENT|MERCHANT|TILL|ACCOUNT|IBAN|PK\d+|MOBILE|NUMBER|RS|PKR|LIMIT|FEE|BANK|ALFALAH|MEEZAN|HBL|UBL|MCB|ALLIED|SADAPAY|NAYAPAY|ASKARI|FAYSAL|BANKISLAMI|SONERI|ZINDIGI|STANDARD|CHARTERED|NATIONAL|HABIB|METROPOLITAN|MICROFINANCE|TELECOM|PAKISTAN|LIMITED|LTD|INC|CORP|APP|WALLET|CASH|BALANCE|RECEIVED|SENT|SUCCESS|SUCCESSFUL|TRANSACTION|ID|DATE|TIME|AMOUNT|TOTAL|PAID|BY|TO|FROM|WITH|USING|VIA|FOR|OF|THE|AND|YOUR|MY|NEW|OLD|PIN|LOGIN|HOME|CARDS|PROMOTION|ZEN|HELP|BACK|NEXT|DONE|SAVE|EDIT|COPY|SHARE|DOWNLOAD|UPLOAD|MANUAL|CAMERA|FLASH|TORCH|VIEW|MORE|ALL|IN|OUT|MONEY|LOAD|BILL|LOAN|EASYCASH|INSURANCE|VOUCHER|GAME|STORIES|HUBS|MINI|APPS|REWARDS|POINTS|LEVEL|STATUS|ACTIVE|DUE|REPAY|BORROW|INSTANT|FREE|TAX|PURPOSE|OTHERS|FAMILY|SUPPORT|SALARY|GOODS|SERVICES|SAVINGS|EDUCATION|GIFT|FAVOURITE|CONTACT|SELECT|ENTER|SEARCH|NAME|NO|NUMBER|PHONE|CELL|WALLET|DIGITAL|AC|ACCT|CNIC|IDCARD|PASSPORT|LICENSE|DRIVING|BIRTH|ISSUE|EXPIRY|VALID|SIGNATURE|HOLDER|OWNER|TITLE|BRANCH|CITY|PROVINCE|PUNJAB|SINDH|KPK|BALOCHISTAN|ISLAMABAD|LAHORE|KARACHI|RAWALPINDI|MULTAN|FAISALABAD|PESHAWAR|QUETTA|GUJRANWALA|SIALKOT|SARGODHA|BAHAWALPUR|SUKKUR|LARKANA|HYDERABAD|ABBOTTABAD|MARDAN|MINGORA|KOHAT|BANNU|DERA|ISMAIL|KHAN|TURBAT|GWADAR|KHUZDAR|ZHOB|CHAMAN|SIBI|JACOBABAD|SHIKARPUR|DADU|MIRPUR|KHAS|NAWABSHAH|KHAIRPUR|RATODERO|TANDO|ALLAHYAR|MATIARI|BADIN|THATTA|UMERKOT|SANGHAR|GHOTKI|KAMBAR|SHAHDADKOT|KASHMORE|NOSHFEROZE|FEROZE|NAUSHAHRO|JAMSHORO|Qambar|KANDHKOT|DIGRI|KOTRI|SEHWAN|HALA|MATLI|TANDO|ADAM|GHULAM|MUHAMMAD|BAGH|RAWALAKOT|BHIMBER|KOTLI|MUZAFFARABAD|MIRPUR)\b/i;
+
+  function cleanDetectedName(rawStr){
+    if(!rawStr) return '';
+    var s = String(rawStr).replace(/[^A-Za-z\s.'-]/g,' ').replace(/\s+/g,' ').trim();
+    var m = s.match(PERSON_NAME_RE);
+    if(!m) return '';
+    var cand = m[1].trim();
+    var parts = cand.split(/\s+/);
+    if(parts.length < 2 || parts.length > 4) return '';
+    for(var i = 0; i < parts.length; i++){
+      var w = parts[i];
+      if(w.length < 2) return '';
+      if(SKIP_WORDS.test(w)) return '';
+    }
+    return cand.toLowerCase().replace(/\b\w/g, function(ch){ return ch.toUpperCase(); });
+  }
+
+  function extractNameFromTextBlock(txt){
+    if(!txt) return '';
+    var lines = String(txt).split(/\r?\n/);
+    for(var i = 0; i < lines.length; i++){
+      var line = lines[i].trim();
+      if(!line) continue;
+      var m = line.match(PERSON_NAME_RE);
+      if(m){
+        var cleaned = cleanDetectedName(m[1]);
+        if(cleaned) return cleaned;
+      }
+    }
+    return cleanDetectedName(txt);
+  }
+
+  function extractPhoneFromTextBlock(txt){
+    if(!txt) return '';
+    var m = String(txt).match(/\b(03\d{9}|03\d{2}[-\s]?\d{7})\b/);
+    return m ? m[1].replace(/[^0-9]/g,'') : '';
+  }
+
+  function extractAccountOrIbanFromText(txt){
+    if(!txt) return '';
+    var ibanM = String(txt).match(/\bPK\d{2}[A-Z]{4}[A-Z0-9]{12,20}\b/i);
+    if(ibanM) return ibanM[0].toUpperCase();
+    var acctM = String(txt).match(/\b\d{10,20}\b/);
+    return acctM ? acctM[0] : '';
+  }
+
+  function parseQrPayload(raw){
+    var txt = String(raw || '').trim();
+    var res = { name: '', phone: '', account: '', raw: txt, bank: detectQrBank(txt) };
+    if(!txt) return res;
     try{
-      var prefix = 'Easypaisa_v22_';
-      for(var k = 0; k < localStorage.length; k++){
-        var key = localStorage.key(k);
-        if(key && key.indexOf(prefix) === 0){
-          var savedNum = key.slice(prefix.length).replace(/[^0-9]/g, '');
-          if(savedNum === digits || savedNum === norm){
-            var parsed = JSON.parse(localStorage.getItem(key) || 'null');
-            if(parsed && parsed.name) return parsed.name;
-          }
-        }
+      var obj = JSON.parse(txt);
+      if(obj && typeof obj === 'object'){
+        res.name = cleanDetectedName(obj.name || obj.holder || obj.title || obj.accountName || obj.receiver || '');
+        res.phone = extractPhoneFromTextBlock(obj.phone || obj.mobile || obj.msisdn || obj.number || '');
+        res.account = extractAccountOrIbanFromText(obj.iban || obj.account || obj.acct || obj.raastId || '');
+        if(!res.bank) res.bank = detectQrBank(JSON.stringify(obj));
+        return res;
       }
     }catch(e){}
-
-    return '';
+    var nameMatch = txt.match(/(?:NAME|HOLDER|TITLE|ACCT_NAME|MERCHANT)[:=_-]\s*([A-Za-z .'-]{3,40})/i);
+    if(nameMatch) res.name = cleanDetectedName(nameMatch[1]);
+    if(!res.name) res.name = extractNameFromTextBlock(txt);
+    res.phone = extractPhoneFromTextBlock(txt);
+    res.account = extractAccountOrIbanFromText(txt);
+    return res;
   }
 
-  function resolveRecv(){
-    var v=document.getElementById('s_num').value.replace(/[^0-9a-zA-Z]/g,'');
-    var matchedName = lookupRegisteredEasypaisaName(v);
-    var minLen=sendMode==='cnic'?13:sendMode==='account'?10:sendMode==='raast'?11:11;
-    var ready=v.length>=minLen;
-    var card=document.getElementById('recvCard'),wrap=document.getElementById('recvNameWrap'),numEl=document.getElementById('recvNum');
-    document.getElementById('s_err').textContent='';
-    if(matchedName){
-      card.hidden=false;wrap.hidden=true;
-      document.getElementById('recvAv').textContent=initials(matchedName);
-      document.getElementById('recvName').textContent=matchedName;
-      numEl.textContent=v;numEl.hidden=true;
-      curName=matchedName;curNum=v;
-    }else if(ready){
-      card.hidden=true;wrap.hidden=false;
-      curName=document.getElementById('s_name').value.trim();curNum=v;
-    }else{
-      card.hidden=true;wrap.hidden=true;curName='';curNum='';
+  function setDetectedBadge(name, bankObj){
+    var box = document.getElementById('scanDetectedBox');
+    var nameEl = document.getElementById('scanDetectedName');
+    var logoEl = document.getElementById('scanDetectedLogo');
+    var targetBank = bankObj || detectedQrBank;
+    if(!box || !nameEl) return;
+    if(name){
+      detectedPersonName = name;
+      if(targetBank) detectedQrBank = targetBank;
+      var bankLabel = (targetBank && targetBank.name) ? (' · ' + targetBank.name) : '';
+      nameEl.textContent = 'Naam mila: ' + name + bankLabel + ' (Tap to pay)';
+      if(logoEl) logoEl.innerHTML = renderQrBankLogoHtml(targetBank);
+      box.hidden = false;
+    }else if(targetBank && targetBank.name){
+      detectedQrBank = targetBank;
+      nameEl.textContent = targetBank.name + ' QR mila';
+      if(logoEl) logoEl.innerHTML = renderQrBankLogoHtml(targetBank);
+      box.hidden = false;
     }
-    checkNext();
   }
-  function checkNext(){
-    var typed=document.getElementById('s_name').value.trim();
-    if(!document.getElementById('recvNameWrap').hidden)curName=typed;
-    document.getElementById('btnNext').disabled=!(curNum&&curName.length>=2);
-  }
-  function goAmount(){
-    if(transferMethod==='Easypaisa'&&curNum===ME_NUM)return setErr('s_err','Apne hi number par transfer nahi ho sakta');
-    isQrFlow=false; qrBankInfo=null;
-    curPurpose='Others';
-    returnScreenAfterAmt = 'send';
+
+  function proceedWithScannedRecipient(parsed){
+    var p = parsed || {};
+    var chosenName = p.name || detectedPersonName || '';
+    var detectedBank = p.bank || detectedQrBank || detectQrBank(p.raw || detectedQrRaw || '');
+    var chosenNum = p.account || p.phone || (detectedBank ? detectedBank.code : 'QR');
+    if(!chosenName){
+      chosenName = (detectedBank && detectedBank.name) ? (detectedBank.name + ' Merchant') : 'QR Receiver';
+    }
+    stopScannerLoop();
+    closeScanner();
+    isQrFlow = true;
+    qrBankInfo = detectedBank || null;
+    selectedBankItem = null;
+    transferMethod = 'Easypaisa';
+    selectedWallet = 'Easypaisa';
+    curNum = chosenNum;
+    curName = chosenName;
+    curPurpose = 'Others';
+    returnScreenAfterAmt = 'scanner';
     openAmountScreen();
-  }
-  function openAmountScreen(){
-    document.getElementById('amPayTo').textContent=curName;
-    var inp=document.getElementById('s_amt');inp.value='';
-    document.getElementById('s_note').value='';
-    document.getElementById('msgBox').hidden=true;
-    document.getElementById('am_err').textContent='';
-    updateRecipientBadges();
-    refreshBalPill();syncAmt();go('sendAmt');
-    setTimeout(function(){inp.focus()},200);
-  }
-  function refreshBalPill(){document.getElementById('availTxt').textContent=fmt(balance)}
-  function toggleMsgBox(){var b=document.getElementById('msgBox');b.hidden=!b.hidden;if(!b.hidden)document.getElementById('s_note').focus()}
-  function setBig(v){document.getElementById('s_amt').value=v;syncAmt()}
-  function syncAmt(){
-    var inp=document.getElementById('s_amt');
-    var v=Number(inp.value);
-    inp.classList.toggle('hasval',v>0);
-    var len = (inp.value && inp.value.length) ? inp.value.length : 1;
-    inp.style.width = Math.min(200, Math.max(34, len * 25 + 8)) + 'px';
-    document.getElementById('btnAmtNext').classList.toggle('ready',v>0);
-    document.getElementById('am_err').textContent='';
-  }
-  function goConfirm(){
-    var amt=Number(document.getElementById('s_amt').value);
-    if(!amt||amt<1)return setErr('am_err','Kam az kam Rs. 1 daalein');
-    if(amt>balance)return setErr('am_err','Balance kam hai');
-    document.getElementById('cf_src').textContent='Easypaisa Wallet';
-    document.getElementById('cf_bal').textContent='Balance: '+fmt(balance);
-    document.getElementById('cf_name').textContent=curName;
-    document.getElementById('cf_num').textContent=curNum;
-    document.getElementById('cf_amt').textContent='Rs. '+amt.toLocaleString('en-PK');
-    document.getElementById('cf_total').textContent=fmt(amt);
-    updateRecipientBadges();
-    favChecked=true;renderCfFav();go('sendConfirm');
-  }
-  function toggleCfFav(){favChecked=!favChecked;renderCfFav()}
-  function renderCfFav(){
-    document.getElementById('cfFavRow').classList.toggle('on',favChecked);
-    document.getElementById('cfFavBox').textContent=favChecked?'✓':'';
+    toast('Receiver set: ' + chosenName + (detectedBank ? (' (' + detectedBank.name + ')') : ''));
   }
 
-  function newTxId(){
-    var s='42';
-    for(var i=0;i<9;i++) s += Math.floor(Math.random()*10);
-    return s;
-  }
-  function rcptDate(ts){
-    var d=new Date(ts);
-    var months=['January','February','March','April','May','June','July','August','September','October','November','December'];
-    var h=d.getHours(),m=d.getMinutes(),ap=h>=12?'PM':'AM';h=h%12||12;
-    return String(d.getDate()).padStart(2,'0')+' '+months[d.getMonth()]+' '+d.getFullYear()+'  '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+' '+ap;
+  function useDetectedNameNow(){
+    if(!detectedPersonName && !detectedQrBank && !detectedQrRaw) return;
+    proceedWithScannedRecipient({
+      name: detectedPersonName,
+      bank: detectedQrBank,
+      raw: detectedQrRaw,
+      phone: extractPhoneFromTextBlock(detectedQrRaw),
+      account: extractAccountOrIbanFromText(detectedQrRaw)
+    });
   }
 
-  function showReceipt(d){
-    lastReceiptData=d;
-    var isJC = isJazzCashContext(d.src);
-    var cleanNum = String(d.num || '');
-    var displayNum = isJC ? cleanNum : formatReceiptAccountNumber(cleanNum);
-    var displayByNum = isJC ? String(d.byNum || ME_NUM) : formatReceiptAccountNumber(d.byNum || ME_NUM);
+  function runOcrOnImageSource(srcEl, cropBox){
+    if(ocrInFlight || !window.Tesseract || !srcEl) return Promise.resolve('');
+    var w = srcEl.videoWidth || srcEl.naturalWidth || srcEl.width || 0;
+    var h = srcEl.videoHeight || srcEl.naturalHeight || srcEl.height || 0;
+    if(!w || !h) return Promise.resolve('');
+    ocrInFlight = true;
+    var c = document.createElement('canvas');
+    var sx = cropBox ? Math.max(0, Math.floor(w * cropBox.x)) : 0;
+    var sy = cropBox ? Math.max(0, Math.floor(h * cropBox.y)) : 0;
+    var sw = cropBox ? Math.min(w - sx, Math.floor(w * cropBox.w)) : w;
+    var sh = cropBox ? Math.min(h - sy, Math.floor(h * cropBox.h)) : h;
+    if(sw <= 10 || sh <= 10){ ocrInFlight = false; return Promise.resolve(''); }
+    var scale = Math.min(2, 1200 / Math.max(sw, sh));
+    c.width = Math.max(60, Math.floor(sw * scale));
+    c.height = Math.max(30, Math.floor(sh * scale));
+    var ctx = c.getContext('2d');
+    ctx.drawImage(srcEl, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    var imgData = ctx.getImageData(0, 0, c.width, c.height);
+    var d = imgData.data;
+    for(var i = 0; i < d.length; i += 4){
+      var lum = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      var boosted = lum > 145 ? 255 : (lum < 95 ? 0 : lum);
+      d[i] = d[i+1] = d[i+2] = boosted;
+    }
+    ctx.putImageData(imgData, 0, 0);
 
-    document.getElementById('sumAmt').textContent=fmt(d.total);
-    document.getElementById('sumSub').textContent=d.sumSub||'Successfully Sent to';
-    setSummaryReceiptLogo(d.src);
-    document.getElementById('sumName').textContent=d.name;
-    var sn=document.getElementById('sumNum');
-    sn.textContent=displayNum;sn.hidden=!d.num;
+    var workPromise = tesseractWorker
+      ? tesseractWorker.recognize(c)
+      : Tesseract.recognize(c, 'eng');
 
-    document.getElementById('rcpTitle').textContent=d.title||'Transaction Successful';
-    document.getElementById('rcpSub').textContent=d.sub||'Your easypaisa payment has been made';
-    document.getElementById('rcpId').textContent='#'+d.txid;
-    document.getElementById('rcpDate').textContent=d.date;
-    document.getElementById('rcpSrc').textContent=d.src||'easypaisa Account';
-    document.getElementById('rcpPartyLbl').textContent=d.partyLbl||'Sent to';
-    document.getElementById('rcpNameLbl').textContent=d.nameLbl||'Name';
-    document.getElementById('rcpName').textContent=d.name;
-    document.getElementById('rcpNumLbl').textContent=d.numLbl||'Account Number';
-    document.getElementById('rcpNum').textContent=displayNum;
-    document.getElementById('rcpNumRow').hidden=!d.num;
-    document.getElementById('rcpByLbl').textContent=d.byLbl||'Paid by';
-    document.getElementById('rcpByName').textContent=d.byName||ME_NAME.toUpperCase();
-    document.getElementById('rcpByNum').textContent=displayByNum;
-    document.getElementById('rcpAmt').textContent=fmt(d.amt);
-    document.getElementById('rcpFee').textContent=fmt(d.fee||0);
-    document.getElementById('rcpTotal').textContent=fmt(d.total);
-    document.getElementById('receipt').classList.remove('show');
-    document.getElementById('success').classList.add('show');
+    return workPromise.then(function(out){
+      ocrInFlight = false;
+      var txt = (out && out.data && out.data.text) ? out.data.text : '';
+      var foundName = extractNameFromTextBlock(txt);
+      var foundBank = detectQrBank(txt);
+      if(foundBank && !detectedQrBank){
+        detectedQrBank = foundBank;
+        setDetectedBadge(detectedPersonName, foundBank);
+      }
+      if(foundName && !detectedPersonName){
+        playScanBeep();
+        setDetectedBadge(foundName, foundBank || detectedQrBank);
+      }
+      return foundName;
+    }).catch(function(){
+      ocrInFlight = false;
+      return '';
+    });
   }
-  function openFullReceipt(){
-    document.getElementById('success').classList.remove('show');
-    document.getElementById('receipt').classList.add('show');
+
+  function runOcrAboveAndBelowQr(imgEl, qrLoc){
+    if(!imgEl || !qrLoc) return Promise.resolve('');
+    var w = imgEl.naturalWidth || imgEl.width || 0;
+    var h = imgEl.naturalHeight || imgEl.height || 0;
+    if(!w || !h) return Promise.resolve('');
+    var topY = Math.min(qrLoc.topLeftCorner.y, qrLoc.topRightCorner.y);
+    var botY = Math.max(qrLoc.bottomLeftCorner.y, qrLoc.bottomRightCorner.y);
+    var leftX = Math.min(qrLoc.topLeftCorner.x, qrLoc.bottomLeftCorner.x);
+    var rightX = Math.max(qrLoc.topRightCorner.x, qrLoc.bottomRightCorner.x);
+    var qrW = Math.max(40, rightX - leftX);
+    var bandH = Math.max(55, Math.floor((botY - topY) * 0.65));
+
+    var aboveCrop = {
+      x: Math.max(0, (leftX - qrW * 0.35) / w),
+      y: Math.max(0, (topY - bandH - 12) / h),
+      w: Math.min(1, (qrW * 1.7) / w),
+      h: Math.min(1, bandH / h)
+    };
+    var belowCrop = {
+      x: Math.max(0, (leftX - qrW * 0.35) / w),
+      y: Math.min(1, (botY + 12) / h),
+      w: Math.min(1, (qrW * 1.7) / w),
+      h: Math.min(1, bandH / h)
+    };
+
+    return runOcrOnImageSource(imgEl, aboveCrop).then(function(n1){
+      if(n1) return n1;
+      return runOcrOnImageSource(imgEl, belowCrop);
+    });
   }
-  function closeFullReceipt(){
-    document.getElementById('receipt').classList.remove('show');
-    document.getElementById('success').classList.add('show');
+
+  function pickQrImage(){
+    var inp = document.getElementById('qrImageInput');
+    if(inp){ inp.value = ''; inp.click(); }
   }
-  function closeSuccess(){
-    document.getElementById('success').classList.remove('show');
-    document.getElementById('receipt').classList.remove('show');
-    isQrFlow = false;
-    qrBankInfo = null;
+
+  function onQrImagePicked(ev){
+    var file = ev && ev.target && ev.target.files && ev.target.files[0];
+    if(!file) return;
+    var hintEl = document.getElementById('scanHint');
+    if(hintEl) hintEl.textContent = 'QR code aur naam scan ho raha hai...';
+    var reader = new FileReader();
+    reader.onload = function(e){
+      var img = new Image();
+      img.onload = function(){
+        var c = document.createElement('canvas');
+        var maxSide = 1200;
+        var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        c.width = Math.max(1, Math.round(img.width * scale));
+        c.height = Math.max(1, Math.round(img.height * scale));
+        var ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        var imgData = ctx.getImageData(0, 0, c.width, c.height);
+        var code = (window.jsQR) ? jsQR(imgData.data, c.width, c.height, { inversionAttempts: 'attemptBoth' }) : null;
+
+        var finishScanWithData = function(qrData, locObj){
+          var parsed = parseQrPayload(qrData || '');
+          detectedQrRaw = qrData || '';
+          detectedQrBank = parsed.bank || detectQrBank(qrData || '');
+          if(parsed.name){
+            detectedPersonName = parsed.name;
+            setDetectedBadge(parsed.name, detectedQrBank);
+          }else if(detectedQrBank){
+            setDetectedBadge('', detectedQrBank);
+          }
+          playScanBeep();
+
+          var afterTextScan = function(ocrName){
+            var finalName = parsed.name || ocrName || detectedPersonName || '';
+            if(finalName){
+              detectedPersonName = finalName;
+              setDetectedBadge(finalName, detectedQrBank);
+            }
+            proceedWithScannedRecipient({
+              name: finalName,
+              bank: detectedQrBank,
+              raw: qrData,
+              phone: parsed.phone,
+              account: parsed.account
+            });
+          };
+
+          if(parsed.name){
+            afterTextScan(parsed.name);
+            return;
+          }
+
+          var bandPromise = locObj ? runOcrAboveAndBelowQr(img, locObj) : Promise.resolve('');
+          bandPromise.then(function(bandName){
+            if(bandName) return bandName;
+            return runOcrOnImageSource(img, null);
+          }).then(afterTextScan);
+        };
+
+        if(code && code.data){
+          finishScanWithData(code.data, code.location);
+        }else{
+          runOcrOnImageSource(img, null).then(function(ocrName){
+            var ocrBank = detectQrBank(ocrName || '');
+            if(ocrBank && !detectedQrBank) detectedQrBank = ocrBank;
+            if(ocrName || detectedQrBank){
+              playScanBeep();
+              proceedWithScannedRecipient({
+                name: ocrName,
+                bank: detectedQrBank,
+                raw: ocrName || '',
+                phone: extractPhoneFromTextBlock(ocrName || ''),
+                account: extractAccountOrIbanFromText(ocrName || '')
+              });
+            }else{
+              if(hintEl) hintEl.textContent = 'Is image mein QR ya naam clear nahi mila — doosri photo try karein';
+              toast('QR code ya naam clear nahi mila');
+            }
+          });
+        }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function switchScannerTab(mode){
+    var isMy = mode === 'myqr';
+    var tScan = document.getElementById('tabScanLive');
+    var tMy = document.getElementById('tabMyQr');
+    var pScan = document.getElementById('scanLivePanel');
+    var pMy = document.getElementById('myQrPanel');
+    var titleEl = document.getElementById('scanTopTitle');
+    if(tScan) tScan.classList.toggle('on', !isMy);
+    if(tMy) tMy.classList.toggle('on', isMy);
+    if(pScan) pScan.hidden = isMy;
+    if(pMy) pMy.hidden = !isMy;
+    if(titleEl) titleEl.textContent = isMy ? 'My QR Code' : 'Scan QR Code';
+    if(isMy){
+      stopScannerLoop();
+      drawMyQrCard();
+    }else{
+      startScannerLoop();
+    }
+  }
+
+  function toggleScannerTorch(){
+    if(!scanTrack || !scanTrack.getCapabilities){
+      toast('Is device par flashlight support nahi hai');
+      return;
+    }
+    var caps = scanTrack.getCapabilities();
+    if(!caps || !caps.torch){
+      toast('Camera torch available nahi hai');
+      return;
+    }
+    torchOn = !torchOn;
+    scanTrack.applyConstraints({ advanced: [{ torch: torchOn }] }).then(function(){
+      var btn = document.getElementById('scanTorchBtn');
+      if(btn) btn.classList.toggle('on', torchOn);
+    }).catch(function(){
+      torchOn = false;
+      toast('Flashlight on nahi ho saki');
+    });
+  }
+
+  function drawMyQrCard(){
+    var activeNum = isSignedIn ? ME_NUM : getLastAccountNum();
+    var activeName = isSignedIn ? ME_NAME : (ACCOUNTS[activeNum] ? ACCOUNTS[activeNum].name : ME_NAME);
+    var iban = getIbanForNumber(activeNum);
+    var nEl = document.getElementById('myQrName');
+    var numEl = document.getElementById('myQrNum');
+    var ibEl = document.getElementById('myQrIban');
+    var cv = document.getElementById('myQrCanvas');
+    if(nEl) nEl.textContent = activeName;
+    if(numEl) numEl.textContent = activeNum;
+    if(ibEl) ibEl.textContent = 'IBAN: ' + iban;
+    if(!cv || !cv.getContext) return;
+    var ctx = cv.getContext('2d');
+    var sz = cv.width;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, sz, sz);
+
+    var payload = JSON.stringify({ wallet: 'easypaisa', name: activeName, mobile: activeNum, iban: iban });
+    var grid = 21;
+    var cell = Math.floor((sz - 20) / grid);
+    var ox = Math.floor((sz - cell * grid) / 2);
+    var oy = ox;
+
+    var hash = 2166136261;
+    for(var i = 0; i < payload.length; i++){
+      hash ^= payload.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    function drawFinder(fx, fy){
+      ctx.fillStyle = '#142119';
+      ctx.fillRect(ox + fx * cell, oy + fy * cell, cell * 7, cell * 7);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ox + (fx + 1) * cell, oy + (fy + 1) * cell, cell * 5, cell * 5);
+      ctx.fillStyle = '#199944';
+      ctx.fillRect(ox + (fx + 2) * cell, oy + (fy + 2) * cell, cell * 3, cell * 3);
+    }
+
+    for(var r = 0; r < grid; r++){
+      for(var c = 0; c < grid; c++){
+        var inTopLeft = r < 8 && c < 8;
+        var inTopRight = r < 8 && c >= grid - 8;
+        var inBotLeft = r >= grid - 8 && c < 8;
+        if(inTopLeft || inTopRight || inBotLeft) continue;
+        var bit = ((hash ^ Math.imul(r + 3, 374761393) ^ Math.imul(c + 7, 668265263)) >>> ((r + c) % 16)) & 1;
+        if(bit){
+          ctx.fillStyle = '#17241d';
+          ctx.fillRect(ox + c * cell, oy + r * cell, cell, cell);
+        }
+      }
+    }
+    drawFinder(0, 0);
+    drawFinder(grid - 7, 0);
+    drawFinder(0, grid - 7);
+  }
+
+  function stopScannerLoop(){
+    clearInterval(scanTimer);
+    scanTimer = null;
+    if(scanStream){
+      scanStream.getTracks().forEach(function(t){t.stop();});
+      scanStream = null;
+    }
+    scanTrack = null;
+    torchOn = false;
+    var tBtn = document.getElementById('scanTorchBtn');
+    if(tBtn) tBtn.classList.remove('on');
+  }
+
+  function startScannerLoop(){
+    var vid=document.getElementById('camFeed'),hint=document.getElementById('scanHint');
+    var detBox=document.getElementById('scanDetectedBox');
+    scanBusy=false;
+    detectedPersonName='';
+    detectedQrRaw='';
+    detectedQrBank=null;
+    if(detBox) detBox.hidden=true;
+    stopScannerLoop();
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      if(hint)hint.textContent='Camera available nahi — "Upload QR" ya "Number se bhejein" use karein';
+      return;
+    }
+    if(hint)hint.textContent='QR code ko frame ke andar rakhein — upar/neeche likha naam khud detect hoga';
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(stream){
+      scanStream=stream;
+      scanTrack=(stream.getVideoTracks && stream.getVideoTracks()[0]) || null;
+      vid.srcObject=stream;
+      vid.play().catch(function(){});
+      var canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      var tickCount=0;
+      scanTimer=setInterval(function(){
+        if(scanBusy||vid.readyState<2)return;
+        var vw=vid.videoWidth,vh=vid.videoHeight;
+        if(!vw||!vh)return;
+        canvas.width=vw;canvas.height=vh;
+        ctx.drawImage(vid,0,0,vw,vh);
+        tickCount++;
+
+        if(window.jsQR){
+          var img=ctx.getImageData(0,0,vw,vh);
+          var code=jsQR(img.data,vw,vh,{inversionAttempts:'attemptBoth'});
+          if(code&&code.data){
+            scanBusy=true;
+            var parsed = parseQrPayload(code.data);
+            detectedQrRaw = code.data;
+            detectedQrBank = parsed.bank || detectQrBank(code.data);
+            if(parsed.name){
+              detectedPersonName = parsed.name;
+              setDetectedBadge(parsed.name, detectedQrBank);
+            }else if(detectedQrBank){
+              setDetectedBadge('', detectedQrBank);
+            }
+            playScanBeep();
+            var handleQrDone = function(finalName){
+              proceedWithScannedRecipient({
+                name: finalName,
+                bank: detectedQrBank,
+                raw: code.data,
+                phone: parsed.phone,
+                account: parsed.account
+              });
+            };
+            if(parsed.name){
+              handleQrDone(parsed.name);
+            }else{
+              runOcrAboveAndBelowQr(vid, code.location).then(function(bandName){
+                if(bandName) return bandName;
+                return runOcrOnImageSource(vid, {x:0.1,y:0.15,w:0.8,h:0.7});
+              }).then(function(ocrName){
+                handleQrDone(ocrName || detectedPersonName || '');
+              });
+            }
+            return;
+          }
+        }
+
+        if(tickCount % 6 === 0 && !detectedPersonName && window.Tesseract){
+          runOcrOnImageSource(vid, {x:0.12,y:0.18,w:0.76,h:0.64});
+        }
+      },240);
+    }).catch(function(){
+      if(hint)hint.textContent='Camera permission nahi mili — "Upload QR" ya "Number se bhejein" use karein';
+    });
+  }
+
+  function openScanner(){
+    if(!isSignedIn){ openSignInModal(); return; }
+    document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+    var sc=document.getElementById('scanner');
+    sc.classList.add('active');
+    switchScannerTab('scan');
+  }
+  function closeScanner(){
+    stopScannerLoop();
+    var sc=document.getElementById('scanner');
+    sc.classList.remove('active');
     go('home');
   }
 
-  function renderReceiptCanvas(d, cb){
-    var W=720,H=1240,c=document.createElement('canvas');c.width=W;c.height=H;
-    var g=c.getContext('2d');
-    var gr=g.createLinearGradient(0,0,0,420);
-    gr.addColorStop(0,'#e4f4eb');gr.addColorStop(1,'#ffffff');
-    g.fillStyle=gr;g.fillRect(0,0,W,H);
+  var transferMethod='Easypaisa',sendMode='mobile',curNum='',curName='',curPurpose='Others',selectedWallet='JazzCash',waIdMode='acc';
+  var favSelected=false,favCheckedForSave=false;
 
-    var isJC = isJazzCashContext(d.src);
-    var displayNum = isJC ? String(d.num || '') : formatReceiptAccountNumber(d.num);
-    var displayByNum = isJC ? String(d.byNum || ME_NUM) : formatReceiptAccountNumber(d.byNum || ME_NUM);
+  var WALLETS=[
+    {name:'JazzCash',code:'JC',bg:'#d91b24',fg:'#ffffff'},
+    {name:'SadaPay',code:'SP',bg:'#e65100',fg:'#ffffff'},
+    {name:'NayaPay',code:'NP',bg:'#1e88e5',fg:'#ffffff'},
+    {name:'Zindigi',code:'JS',bg:'#005596',fg:'#ffffff'},
+    {name:'UPaisa',code:'UP',bg:'#e65100',fg:'#ffffff'},
+    {name:'HBL Konnect',code:'HK',bg:'#006747',fg:'#ffffff'},
+    {name:'Alfa Pay',code:'AP',bg:'#c8102e',fg:'#ffffff'},
+    {name:'Keenu',code:'KN',bg:'#00695c',fg:'#ffffff'},
+    {name:'OneZapp',code:'OZ',bg:'#006064',fg:'#ffffff'},
+    {name:'OPay',code:'OP',bg:'#00a86b',fg:'#ffffff'}
+  ];
 
-    var drawRest = function(){
-      g.textAlign='center';
-      g.fillStyle='#1c2520';g.font='500 32px Inter,system-ui,sans-serif';
-      g.fillText(d.title||'Transaction Successful',W/2,265);
-      g.fillStyle='#5d6a62';g.font='400 22px Inter,system-ui,sans-serif';
-      g.fillText(d.sub||'Your easypaisa payment has been made',W/2,302);
+  var BANKS=[
+    'Meezan Bank','HBL','UBL','MCB','Bank Alfalah','Allied Bank','SadaPay','NayaPay','Askari Bank','Faysal Bank','BankIslami','Zindigi'
+  ];
 
-      var y=365,L=48,R=W-48;
-      function row(k,v,bold){
-        g.textAlign='left';g.fillStyle='#536058';g.font='400 22px Inter,system-ui,sans-serif';g.fillText(k,L,y);
-        g.textAlign='right';g.fillStyle='#1c2520';g.font=(bold?'500':'400')+' 23px Inter,system-ui,sans-serif';g.fillText(String(v),R,y);
-        y+=46;
-      }
-      function sec(t){
-        y+=8;
-        g.strokeStyle='#e5ece8';g.lineWidth=1.5;g.beginPath();g.moveTo(L,y);g.lineTo(R,y);g.stroke();
-        y+=34;
-        g.textAlign='left';g.fillStyle='#1c2520';g.font='500 23px Inter,system-ui,sans-serif';g.fillText(t,L,y);
-        y+=38;
-      }
-      row('Transaction ID','#'+d.txid,false);
-      row('Date & Time',d.date,false);
-      row('Funding Source',d.src||'easypaisa Account',false);
-      sec(d.partyLbl||'Sent to');
-      row(d.nameLbl||'Name',d.name,false);
-      if(d.num)row(d.numLbl||'Account Number',displayNum,false);
-      sec(d.byLbl||'Paid by');
-      row('Name',d.byName||ME_NAME.toUpperCase(),false);
-      row('Account Number',displayByNum,false);
-      sec('Charges');
-      row('Amount',fmt(d.amt),false);
-      row('Fee',fmt(d.fee||0),false);
-
-      y+=8;
-      g.strokeStyle='#e5ece8';g.lineWidth=1.5;g.beginPath();g.moveTo(L,y);g.lineTo(R,y);g.stroke();
-      y+=46;
-      g.textAlign='left';g.fillStyle='#1c2520';g.font='400 27px Inter,system-ui,sans-serif';g.fillText('Total Amount',L,y);
-      g.textAlign='right';g.fillStyle='#1c2520';g.font='500 31px Inter,system-ui,sans-serif';g.fillText(fmt(d.total),R,y);
-
-      y+=72;
-      if(preloadedPaidViaImg && preloadedPaidViaImg.complete && preloadedPaidViaImg.naturalWidth > 0){
-        var pvH = 42;
-        var pvW = Math.round((preloadedPaidViaImg.naturalWidth / preloadedPaidViaImg.naturalHeight) * pvH);
-        g.drawImage(preloadedPaidViaImg, (W - pvW) / 2, y - 30, pvW, pvH);
-      }else{
-        g.textAlign='center';g.fillStyle='#536058';g.font='400 21px Inter,system-ui,sans-serif';
-        g.fillText('Paid via easypaisa',W/2,y);
-      }
-      cb(c);
-    };
-
-    if(preloadedReceiptTickImg && preloadedReceiptTickImg.complete && preloadedReceiptTickImg.naturalWidth > 0){
-      g.drawImage(preloadedReceiptTickImg, W/2 - 74, 70, 148, 148);
-      drawRest();
-    }else{
-      g.beginPath();g.arc(W/2,145,62,0,Math.PI*2);g.fillStyle='#eab752';g.fill();
-      g.strokeStyle='#149e3e';g.lineWidth=10;g.lineCap='round';g.lineJoin='round';
-      g.beginPath();g.moveTo(W/2-24,147);g.lineTo(W/2-6,165);g.lineTo(W/2+28,128);g.stroke();
-      drawRest();
-    }
-  }
-  function shareReceiptPng(){
-    if(!lastReceiptData)return;
-    renderReceiptCanvas(lastReceiptData,function(c){
-      c.toBlob(function(blob){
-        var file=new File([blob],'easypaisa-receipt-'+lastReceiptData.txid+'.png',{type:'image/png'});
-        if(navigator.canShare&&navigator.canShare({files:[file]})){
-          navigator.share({files:[file],title:'Easypaisa Receipt'}).catch(function(){});
-        }else{downloadReceiptPng()}
-      });
-    });
-  }
-  function downloadReceiptPng(){
-    if(!lastReceiptData)return;
-    renderReceiptCanvas(lastReceiptData,function(c){
-      var a=document.createElement('a');a.href=c.toDataURL('image/png');
-      a.download='easypaisa-receipt-'+lastReceiptData.txid+'.png';a.click();
-      toast('Receipt save ho gayi');
-    });
-  }
-
-  function doSend(){
-    if(!isSignedIn){ openSignInModal(); return; }
-    var amt=Number(document.getElementById('s_amt').value),note=document.getElementById('s_note').value.trim();
-    if(!curNum)return setErr('cf_err','Receiver number missing');
-    if(!amt||amt<1)return setErr('cf_err','Kam az kam Rs. 1 daalein');
-    if(amt>balance)return setErr('cf_err','Balance kam hai');
-    var txid=newTxId(),now=Date.now();
-    var bankLabel = (transferMethod === 'Bank' && selectedBankItem) ? selectedBankItem.name : selectedWallet;
-    var channel = isQrFlow
-      ? (qrBankInfo ? ('QR Pay (' + qrBankInfo.name + ')') : 'QR Payment')
-      : (transferMethod === 'Wallet' ? selectedWallet : (transferMethod === 'Bank' ? bankLabel : 'easypaisa Account'));
-
-    balance-=amt;
-    tx.push({id:'t'+now,txid:txid,dir:'out',title:'Money Transfer',sub:curName+(note?' · '+note:''),amt:amt,icon:'↑',time:now,name:curName,number:curNum});
-
-    var formattedEnNotif = formatEnglishTxNotifMessage({
-      mode: 'sent',
-      amount: amt,
-      recipientName: curName,
-      recipientAcct: curNum,
-      channel: channel
-    });
-
-    scheduleEpNotifAfterTx(formattedEnNotif, 'easypaisa', amt);
-
-    var cleanRecv = String(curNum || '').replace(/[^0-9]/g, '');
-    if(cleanRecv && ACCOUNTS[cleanRecv]){
-      var recvData = loadAccountFor(cleanRecv);
-      var recvBal = recvData.exists ? recvData.balance : (ACCOUNTS[cleanRecv].balance || 0);
-      var recvTx = recvData.exists ? recvData.tx : [];
-      var recvNotifs = recvData.exists ? recvData.notifs : [];
-      var recvName = recvData.exists ? recvData.name : ACCOUNTS[cleanRecv].name;
-      var recvEmail = recvData.exists ? recvData.email : ACCOUNTS[cleanRecv].email;
-      var recvPhoto = recvData.exists ? recvData.photo : '';
-      var recvLoan = recvData.exists ? (recvData.easycashLoan || null) : null;
-
-      recvBal += amt;
-      recvTx.push({
-        id:'r'+now, txid:txid, dir:'in', title:'Money Received',
-        sub: ME_NAME + (note ? ' · ' + note : ''), amt:amt, icon:'↓', time:now, name:ME_NAME, number:ME_NUM
-      });
-      recvNotifs.unshift({
-        id:'n'+now,
-        title:'easypaisa',
-        msg: 'Rs. ' + Number(amt).toFixed(1) + ' received in easypaisa account ' + cleanRecv + ' from ' + ME_NAME.toUpperCase() + ' (' + ME_NUM + ').',
-        amt:amt,
-        time:now,
-        unread:true
-      });
-      try{
-        localStorage.setItem(acctKeyFor(cleanRecv), JSON.stringify({
-          v:DATA_VER, balance:recvBal, tx:recvTx, notifs:recvNotifs, name:recvName, email:recvEmail, photo:recvPhoto,
-          boundDevice: getBoundDevice(cleanRecv), easycashLoan: recvLoan
-        }));
-      }catch(e){}
-    }
-
-    var smsBody = 'Easypaisa Alert: Rs. ' + amt.toLocaleString('en-PK') + ' received from ' + ME_NAME + ' (' + ME_NUM + '). Trx ID #' + txid;
-    sendSmsAlert(curNum, smsBody);
-
-    if(favChecked){
-      var fTag = isQrFlow
-        ? (qrBankInfo ? qrBankInfo.name : 'QR')
-        : (transferMethod === 'Wallet' ? selectedWallet : (transferMethod === 'Bank' ? bankLabel : (sendMode === 'account' ? 'Account' : 'Mobile')));
-
-      var existingIdx = -1;
-      for(var fi = 0; fi < FAVS.length; fi++){
-        if(String(FAVS[fi].num || '').replace(/[^0-9a-zA-Z]/g,'') === String(curNum || '').replace(/[^0-9a-zA-Z]/g,'')){
-          existingIdx = fi;
-          break;
-        }
-      }
-      if(existingIdx > -1){
-        FAVS[existingIdx].name = curName;
-        FAVS[existingIdx].tag = fTag;
-        var moved = FAVS.splice(existingIdx, 1)[0];
-        FAVS.unshift(moved);
-      }else{
-        FAVS.unshift({name: curName, num: curNum, tag: fTag});
-      }
-      ensureSavedAccountEntry(curNum, curName);
-      savePersistedFavs();
-      renderFavs();
-    }
-
-    renderBal();save();
-    document.getElementById('s_num').value='';document.getElementById('s_amt').value='';document.getElementById('s_note').value='';
-    resolveRecv();
-
-    var finalSrc = isQrFlow
-      ? (qrBankInfo ? qrBankInfo.name : 'QR Payment')
-      : (transferMethod === 'Wallet' ? selectedWallet : (transferMethod === 'Bank' ? bankLabel : 'easypaisa Account'));
-
-    runSendingTransition(function(){
-      showReceipt({
-        title:'Transaction Successful',sub:'Your easypaisa payment has been made',
-        txid:txid,date:rcptDate(now),src:finalSrc,
-        partyLbl:'Sent to',name:curName.toUpperCase(),num:curNum,
-        byLbl:'Paid by',byName:ME_NAME.toUpperCase(),byNum:ME_NUM,
-        amt:amt,fee:0,total:amt
-      });
-    });
-  }
-
-  /* Loads & Bundles Feature */
-  var NETWORK_BUNDLES = {
-    'Jazz': [
-      {name:'Jazz Weekly Super Duper', desc:'12 GB Data · 1000 Jazz Mins · 100 Other Mins · 7 Days', price:390},
-      {name:'Jazz Monthly Freedom', desc:'30 GB Data · 1000 All-Net Mins · 30 Days', price:950},
-      {name:'Jazz Daily Social Plus', desc:'2 GB WhatsApp/FB · 100 Jazz Mins · 1 Day', price:45}
+  var NETWORK_PACKAGES={
+    'Jazz':[
+      {title:'Monthly Super Duper',desc:'30 GB Data · 3000 Jazz Mins · 300 Other Mins · 30 Days',price:1399},
+      {title:'Weekly Mega Plus',desc:'15 GB Data · 1000 Jazz Mins · 7 Days',price:420},
+      {title:'Daily Data Offer',desc:'2 GB Data · Valid till Midnight',price:55}
     ],
-    'Zong': [
-      {name:'Zong Weekly Pro Max', desc:'20 GB Data · 1000 Zong Mins · 150 Off-Net · 7 Days', price:440},
-      {name:'Zong Monthly Supreme', desc:'40 GB Data · 3000 Zong Mins · 300 Off-Net · 30 Days', price:1150},
-      {name:'Zong Shandaar Daily', desc:'1 GB Data · 500 Zong Mins · 1 Day', price:40}
+    'Zong':[
+      {title:'Monthly Supreme Offer',desc:'40 GB Data · 10000 Zong Mins · 600 Other Mins · 30 Days',price:1499},
+      {title:'Weekly Super Star',desc:'20 GB Data · 5000 Zong Mins · 150 Other Mins · 7 Days',price:450},
+      {title:'Daily All-in-One',desc:'1.5 GB Data · 100 Zong Mins · 1 Day',price:65}
     ],
-    'Telenor': [
-      {name:'Telenor EasyCard Weekly', desc:'10 GB Data · 1000 Telenor Mins · 80 Off-Net · 7 Days', price:360},
-      {name:'Telenor Monthly EasyCard 1000', desc:'24 GB Data · 3000 Telenor Mins · 350 Off-Net · 30 Days', price:1000}
+    'Telenor':[
+      {title:'Monthly Smart',desc:'25 GB Data · 2500 Telenor Mins · 250 Other Mins · 30 Days',price:1199},
+      {title:'Weekly Easy Card',desc:'12 GB Data · Unlimited Telenor Mins · 7 Days',price:380},
+      {title:'Daily Social Pack',desc:'1 GB Social Data · 1 Day',price:40}
     ],
-    'Ufone': [
-      {name:'Ufone Super Card Gold', desc:'20 GB Data · Unlimited Ufone · 300 Off-Net · 30 Days', price:1099},
-      {name:'Ufone Weekly Grand Offer', desc:'12 GB Data · 1000 Ufone Mins · 7 Days', price:350}
+    'Ufone':[
+      {title:'Monthly Power Hour',desc:'20 GB Data · 3000 Ufone Mins · 200 Other Mins · 30 Days',price:1099},
+      {title:'Weekly Super',desc:'10 GB Data · 1500 Ufone Mins · 7 Days',price:350},
+      {title:'Daily Mini Bundle',desc:'800 MB Data · 1 Day',price:35}
     ],
-    'Onic': [
-      {name:'Onic Freedom Monthly', desc:'30 GB Data · Unlimited All-Net Mins & SMS · 30 Days', price:890},
-      {name:'Onic Epic Monthly', desc:'100 GB Data · Unlimited All-Net Mins & SMS · 30 Days', price:1490}
+    'Onic':[
+      {title:'Onic Go Monthly',desc:'35 GB Data · Unlimited On-net · 500 Other Mins · 30 Days',price:1299},
+      {title:'Onic Weekly Boost',desc:'15 GB Data · 500 Mins · 7 Days',price:399},
+      {title:'Onic Daily Flex',desc:'2 GB Data · 100 Mins · 1 Day',price:50}
     ]
   };
 
@@ -3933,123 +3973,516 @@
   }
 
   function renderPackagesList(){
-    var net = document.getElementById('l_net').value || 'Jazz';
-    var titleEl = document.getElementById('pkgSecTitle');
+    var netEl = document.getElementById('l_net');
     var listEl = document.getElementById('pkgList');
-    if(titleEl) titleEl.textContent = net + ' Popular Bundles';
-    var items = NETWORK_BUNDLES[net] || [];
-    if(listEl){
-      listEl.innerHTML = items.map(function(p, idx){
-        return '<div class="pkg-card">' +
-          '<div class="pkg-info"><b>'+p.name+'</b><small>'+p.desc+'</small></div>' +
-          '<button type="button" class="pkg-buy num" onclick="buyBundle(\''+net+'\','+idx+')">Rs. '+p.price+'</button>' +
-        '</div>';
-      }).join('');
-    }
+    var titleEl = document.getElementById('pkgSecTitle');
+    if(!netEl || !listEl) return;
+    var net = netEl.value || 'Jazz';
+    if(titleEl) titleEl.textContent = net + ' Packages & Bundles';
+    var pkgs = NETWORK_PACKAGES[net] || NETWORK_PACKAGES['Jazz'];
+    listEl.innerHTML = pkgs.map(function(p, idx){
+      return '<div class="pkg-card">' +
+        '<div class="pkg-info"><b>'+p.title+'</b><small>'+p.desc+'</small></div>' +
+        '<button type="button" class="pkg-buy num" onclick="buyNetworkPackage('+idx+')">Rs. '+p.price+'</button>' +
+      '</div>';
+    }).join('');
   }
 
-  function buyBundle(net, idx){
+  function buyNetworkPackage(idx){
     if(!isSignedIn){ openSignInModal(); return; }
-    var list = NETWORK_BUNDLES[net] || [];
-    var pkg = list[idx];
+    var net = (document.getElementById('l_net').value || 'Jazz');
+    var pkgs = NETWORK_PACKAGES[net] || NETWORK_PACKAGES['Jazz'];
+    var pkg = pkgs[idx];
     if(!pkg) return;
-    var numInp = document.getElementById('l_num');
-    var num = (numInp.value || '').replace(/[^0-9]/g,'') || ME_NUM;
-    if(num.length < 11){
-      return setErr('l_err', 'Pehle 11 digits ka mobile number daalein');
+    var num = (document.getElementById('l_num').value || '').replace(/[^0-9]/g,'');
+    if(!/^03\d{9}$/.test(num)){
+      toast('Pehle sahi 03XXXXXXXXX mobile number daalein');
+      document.getElementById('l_num').focus();
+      return;
     }
-    if(pkg.price > balance){
-      return setErr('l_err', 'Balance kam hai');
+    var amt = pkg.price;
+    if(amt > balance){
+      toast('Balance kam hai — Rs. ' + amt + ' chahiye');
+      return;
     }
-    setErr('l_err', '');
     var txid = newTxId(), now = Date.now();
-    balance -= pkg.price;
-    tx.push({id:'t'+now, txid:txid, dir:'out', title:net+' Bundle', sub:pkg.name+' · '+num, amt:pkg.price, icon:'📱', time:now, name:pkg.name, number:num});
-
-    var formattedEnNotif = formatEnglishTxNotifMessage({
-      mode: 'load',
-      amount: pkg.price,
-      network: pkg.name,
-      recipientAcct: num
-    });
-    scheduleEpNotifAfterTx(formattedEnNotif, 'easypaisa', pkg.price);
-
+    balance -= amt;
+    tx.push({id:'t'+now,txid:txid,dir:'out',title:net+' — '+pkg.title,sub:num+' · Bundle',amt:amt,icon:'📦',time:now,name:net+' ('+pkg.title+')',number:num});
+    scheduleEpNotifAfterTx(
+      'Rs. ' + Number(amt).toFixed(1) + ' ' + net + ' (' + pkg.title + ') activated on ' + num + ' with easypaisa account ' + ME_NUM + '.',
+      'easypaisa',
+      amt
+    );
     renderBal(); save();
     runSendingTransition(function(){
       isQrFlow = false; qrBankInfo = null;
-      setSummaryReceiptLogo('easypaisa');
+      setSummaryReceiptLogo(net);
       showReceipt({
-        title:'Bundle Activated', sumSub:'Successfully Subscribed for', sub:pkg.name+' activated on '+num,
-        txid:txid, date:rcptDate(now), src:'easypaisa Account',
-        partyLbl:'Bundle Details', nameLbl:'Package', name:pkg.name, numLbl:'Mobile Number', num:num,
-        byLbl:'Paid by', byName:ME_NAME.toUpperCase(), byNum:ME_NUM,
-        amt:pkg.price, fee:0, total:pkg.price
+        title:'Package Activated',sub:'Your '+net+' bundle has been activated',txid:txid,date:rcptDate(now),
+        src:'easypaisa Account',partyLbl:'Bundle for',name:pkg.title,num:num,
+        byLbl:'Paid by',byName:ME_NAME.toUpperCase(),byNum:ME_NUM,amt:amt,fee:0,total:amt
+      });
+    });
+  }
+
+  function populateBanks(){
+    var sel=document.getElementById('bankSel');
+    if(sel)sel.innerHTML=BANKS.map(function(b){return '<option>'+b+'</option>';}).join('');
+  }
+
+  function openSheet(){
+    if(!isSignedIn){ openSignInModal(); return; }
+    document.getElementById('sheet').classList.add('show');
+  }
+  function closeSheet(){document.getElementById('sheet').classList.remove('show');}
+
+  function pickMethod(m){
+    closeSheet();
+    isQrFlow = false;
+    qrBankInfo = null;
+    if(m==='Bank'){
+      var sInp = document.getElementById('bankSearchInput');
+      if(sInp) sInp.value = '';
+      setBankTab('send');
+      renderBankPickList();
+      go('bankPick');
+      return;
+    }
+    if(m==='Wallet'){
+      document.getElementById('wSearch').value='';
+      renderFavs(); renderWalletList(); go('walletPick'); return;
+    }
+    transferMethod=m; setEpTab('send');
+    var tEl=document.getElementById('sendTitle');
+    if(tEl) tEl.textContent=(m==='Easypaisa')?'easypaisa Transfer':(m+' Transfer');
+    document.getElementById('bankWrap').hidden=(m!=='Raast');
+    setMode('mobile');
+    document.getElementById('s_num').value='';
+    document.getElementById('s_name').value='';
+    document.getElementById('s_err').textContent='';
+    document.getElementById('recvCard').hidden=true;
+    document.getElementById('recvNameWrap').hidden=true;
+    favSelected=false;
+    document.querySelectorAll('.ep-fav').forEach(function(e){e.classList.remove('sel');});
+    checkNext(); updateEpLogosVisibility(); go('send');
+  }
+
+  function setEpTab(tab){
+    var isH = tab === 'history';
+    var sBtn = document.getElementById('epTabSend');
+    var hBtn = document.getElementById('epTabHist');
+    if(sBtn) sBtn.classList.toggle('on', !isH);
+    if(hBtn) hBtn.classList.toggle('on', isH);
+    if(isH) openHistoryWithLoader();
+  }
+
+  function renderWalletList(){
+    var wEl=document.getElementById('wList'); if(!wEl)return;
+    var q=(document.getElementById('wSearch')&&document.getElementById('wSearch').value||'').toLowerCase().trim();
+    var list=WALLETS.filter(function(w){return !q||w.name.toLowerCase().indexOf(q)>-1;});
+    if(!list.length){wEl.innerHTML='<div class="empty">Koi wallet nahi mila.</div>';return;}
+    wEl.innerHTML=list.map(function(w){
+      return '<button class="wrow" type="button" onclick="selectWallet(\''+w.name.replace(/'/g,"\\'")+'\')">' +
+        '<span class="wav">'+renderWalletLogoHtml(w.name)+'</span>' +
+        '<span>'+w.name+'</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function selectWallet(wName){
+    isQrFlow = false;
+    qrBankInfo = null;
+    selectedBankItem = null;
+    selectedWallet=wName; transferMethod='Wallet'; waIdMode='acc';
+    document.getElementById('waWallet').textContent=wName;
+    document.getElementById('waLogo').innerHTML=renderWalletLogoHtml(wName);
+    document.getElementById('waAcc').classList.add('on');
+    document.getElementById('waIban').classList.remove('on');
+    document.getElementById('waNumLbl').textContent="Enter Receiver's Account Number";
+    document.getElementById('wa_num').value='';
+    document.getElementById('wa_num').placeholder='Enter Here';
+    document.getElementById('wa_err').textContent='';
+    updateRecipientBadges();
+    go('walletAcct');
+  }
+
+  function waMode(m){
+    waIdMode=m;
+    document.getElementById('waAcc').classList.toggle('on',m==='acc');
+    document.getElementById('waIban').classList.toggle('on',m==='iban');
+    var inp=document.getElementById('wa_num');
+    if(m==='iban'){
+      document.getElementById('waNumLbl').textContent="Enter Receiver's IBAN";
+      inp.placeholder='PK36XXXX0000000000000000';
+    }else{
+      document.getElementById('waNumLbl').textContent="Enter Receiver's Account Number";
+      inp.placeholder='Enter Here';
+    }
+    document.getElementById('wa_err').textContent='';
+  }
+
+  function walletProceed(){
+    var raw=(document.getElementById('wa_num').value||'').trim();
+    var purpose=document.getElementById('wa_purpose').value;
+    if(waIdMode==='iban'){
+      var cleanIban=raw.replace(/\s+/g,'').toUpperCase();
+      if(!/^PK\d{2}[A-Z0-9]{16,20}$/.test(cleanIban)){
+        document.getElementById('wa_err').textContent='Sahi 24-character IBAN likhein (e.g. PK36...)';
+        return;
+      }
+      curNum=cleanIban;
+    }else{
+      var digits=raw.replace(/[^0-9]/g,'');
+      if(digits.length<6){
+        document.getElementById('wa_err').textContent='Sahi account number likhein';
+        return;
+      }
+      curNum=digits;
+    }
+    var matchedName=lookupRegisteredEasypaisaName(curNum);
+    curName=matchedName || (selectedWallet+' User');
+    curPurpose=purpose;
+    returnScreenAfterAmt='walletAcct';
+    updateRecipientBadges();
+    openAmountScreen();
+  }
+
+  function setMode(m){
+    sendMode=m;
+    document.getElementById('segMob').classList.toggle('on',m==='mobile');
+    document.getElementById('segAcc').classList.toggle('on',m==='account');
+    var inp=document.getElementById('s_num');
+    inp.value='';
+    inp.placeholder=(transferMethod==='CNIC')?'Enter CNIC Number':(m==='mobile'?'Enter or Select Receiver Number':'Enter Digital Account No.');
+    document.getElementById('recvCard').hidden=true;
+    document.getElementById('recvNameWrap').hidden=true;
+    document.getElementById('s_name').value='';
+    document.getElementById('s_err').textContent='';
+    favSelected=false;
+    document.querySelectorAll('.ep-fav').forEach(function(e){e.classList.remove('sel');});
+    checkNext();
+  }
+
+  function renderFavs(){
+    var html=FAVS.map(function(f,i){
+      return '<div class="ep-fav" data-i="'+i+'" onclick="pickFav('+i+')">' +
+        '<div class="av">'+initials(f.name)+'</div>' +
+        '<small>'+f.name+'</small>' +
+      '</div>';
+    }).join('');
+    var r1=document.getElementById('favRow'); if(r1) r1.innerHTML=html;
+    var r2=document.getElementById('favRow2'); if(r2) r2.innerHTML=html;
+  }
+
+  function pickFav(i){
+    var f=FAVS[i]; if(!f)return;
+    isQrFlow = false;
+    qrBankInfo = null;
+    selectedBankItem = null;
+    if(document.getElementById('walletPick').classList.contains('active')){
+      selectWallet('JazzCash');
+      document.getElementById('wa_num').value=f.num;
+      return;
+    }
+    transferMethod='Easypaisa';
+    updateEpLogosVisibility();
+    setMode('mobile');
+    favSelected=true;
+    document.querySelectorAll('.ep-fav').forEach(function(e){e.classList.toggle('sel',Number(e.dataset.i)===i);});
+    document.getElementById('s_num').value=f.num;
+    document.getElementById('s_name').value=f.name;
+    showRecv(f.name,f.num,false);
+    document.getElementById('recvNameWrap').hidden=false;
+    checkNext();
+  }
+
+  function lookupRegisteredEasypaisaName(raw){
+    var d=(raw||'').replace(/[^0-9]/g,'');
+    if(!d) return '';
+    if(ACCOUNTS[d] && ACCOUNTS[d].name) return ACCOUNTS[d].name;
+    for(var i=0;i<FAVS.length;i++){
+      var fn=(FAVS[i].num||'').replace(/[^0-9]/g,'');
+      if(fn && fn===d && FAVS[i].name) return FAVS[i].name;
+    }
+    return '';
+  }
+
+  function resolveRecv(){
+    var raw=(document.getElementById('s_num').value||'').trim();
+    var d=raw.replace(/[^0-9]/g,'');
+    document.getElementById('s_err').textContent='';
+    var registeredName=lookupRegisteredEasypaisaName(d);
+    var nameInp=document.getElementById('s_name');
+    var nameWrap=document.getElementById('recvNameWrap');
+    var isValidLen=(transferMethod==='CNIC')?d.length>=13:(sendMode==='mobile'?d.length===11:d.length>=8);
+
+    if(registeredName){
+      if(!favSelected || (nameInp.value||'').trim()!==registeredName){
+        nameInp.value=registeredName;
+      }
+      showRecv(registeredName,raw,false);
+      nameWrap.hidden=false;
+    }else if(isValidLen){
+      var typedName=(nameInp.value||'').trim();
+      var displayName=typedName || (transferMethod==='CNIC'?'CNIC Receiver':(sendMode==='mobile'?'Easypaisa User':'Digital Account Holder'));
+      showRecv(displayName,raw,false);
+      nameWrap.hidden=false;
+    }else{
+      document.getElementById('recvCard').hidden=true;
+      nameWrap.hidden=true;
+    }
+    checkNext();
+  }
+
+  function showRecv(name,num,showNum){
+    document.getElementById('recvAv').textContent=initials(name);
+    document.getElementById('recvName').textContent=name;
+    var numEl=document.getElementById('recvNum');
+    if(numEl){ numEl.textContent=num; numEl.hidden=!showNum; }
+    document.getElementById('recvCard').hidden=false;
+  }
+
+  function checkNext(){
+    var raw=(document.getElementById('s_num').value||'').trim();
+    var d=raw.replace(/[^0-9]/g,'');
+    var typedName=(document.getElementById('s_name').value||'').trim();
+    var registeredName=lookupRegisteredEasypaisaName(d);
+    var isValidLen=(transferMethod==='CNIC')?d.length>=13:(sendMode==='mobile'?d.length===11:d.length>=8);
+    var hasValidName=!!(registeredName || typedName.length>=2);
+    document.getElementById('btnNext').disabled=!(isValidLen && hasValidName);
+  }
+
+  function goAmount(){
+    var raw=(document.getElementById('s_num').value||'').trim();
+    var d=raw.replace(/[^0-9]/g,'');
+    var registeredName=lookupRegisteredEasypaisaName(d);
+    var typedName=(document.getElementById('s_name').value||'').trim();
+    var isValidLen=(transferMethod==='CNIC')?d.length>=13:(sendMode==='mobile'?d.length===11:d.length>=8);
+    if(!isValidLen){
+      document.getElementById('s_err').textContent=(transferMethod==='CNIC')?'13-digit CNIC number daalein':(sendMode==='mobile'?'11-digit mobile number (03XXXXXXXXX) daalein':'Digital account number daalein');
+      return;
+    }
+    if(!registeredName && typedName.length<2){
+      document.getElementById('s_err').textContent='Receiver ka naam likhein';
+      document.getElementById('s_name').focus();
+      return;
+    }
+    isQrFlow = false;
+    qrBankInfo = null;
+    selectedBankItem = null;
+    curNum=raw;
+    curName=registeredName || typedName;
+    curPurpose='Others';
+    returnScreenAfterAmt='send';
+    updateRecipientBadges();
+    openAmountScreen();
+  }
+
+  function openAmountScreen(){
+    var payToEl=document.getElementById('amPayTo');
+    if(payToEl){
+      payToEl.textContent = isQrFlow ? (curName + ' · ' + curNum) : curName;
+    }
+    updateRecipientBadges();
+    var amtInp=document.getElementById('s_amt');
+    amtInp.value='';
+    amtInp.classList.remove('hasval');
+    resizeAmtInput();
+    var noteInp=document.getElementById('s_note');
+    if(noteInp) noteInp.value='';
+    var msgBox=document.getElementById('msgBox');
+    if(msgBox) msgBox.hidden=true;
+    document.getElementById('am_err').textContent='';
+    syncAmt();
+    go('sendAmt');
+    setTimeout(function(){ amtInp.focus(); }, 180);
+  }
+
+  function toggleMsgBox(){
+    var box=document.getElementById('msgBox');
+    if(!box) return;
+    box.hidden=!box.hidden;
+    if(!box.hidden){
+      var inp=document.getElementById('s_note');
+      if(inp) inp.focus();
+    }
+  }
+
+  function refreshBalPill(){
+    renderBal();
+    toast('Balance updated');
+  }
+
+  function resizeAmtInput(){
+    var inp=document.getElementById('s_amt');
+    if(!inp) return;
+    var len=(inp.value||'').length || 1;
+    inp.style.width=Math.max(2, len + 0.6)+'ch';
+  }
+
+  function setBig(n){
+    var inp=document.getElementById('s_amt');
+    inp.value=String(n);
+    inp.classList.add('hasval');
+    resizeAmtInput();
+    syncAmt();
+  }
+
+  function syncAmt(){
+    var inp=document.getElementById('s_amt');
+    var v=Number((inp.value||'').replace(/[^0-9.]/g,''));
+    if(inp.value.trim().length>0){ inp.classList.add('hasval'); }
+    else{ inp.classList.remove('hasval'); }
+    resizeAmtInput();
+    var btn=document.getElementById('btnAmtNext');
+    if(btn) btn.classList.toggle('ready', v>=1);
+    document.getElementById('am_err').textContent='';
+  }
+
+  function goConfirm(){
+    var amt=Number((document.getElementById('s_amt').value||'').replace(/[^0-9.]/g,''));
+    if(!amt||amt<1){ document.getElementById('am_err').textContent='Kam az kam Rs. 1 daalein'; return; }
+    if(amt>balance){ document.getElementById('am_err').textContent='Balance kam hai'; return; }
+    document.getElementById('am_err').textContent='';
+    document.getElementById('cf_src').textContent='Easypaisa Wallet';
+    document.getElementById('cf_bal').textContent='Balance: '+(hidden?'Rs. ••••••':fmt(balance));
+    document.getElementById('cf_name').textContent=curName;
+    document.getElementById('cf_num').textContent=curNum;
+    document.getElementById('cf_amt').textContent='Rs. '+fmtPlain(amt);
+    document.getElementById('cf_total').textContent=fmt(amt);
+    updateRecipientBadges();
+
+    var cleanNum=(curNum||'').replace(/[^0-9]/g,'');
+    favCheckedForSave=FAVS.some(function(f){return (f.num||'').replace(/[^0-9]/g,'')===cleanNum;});
+    renderCfFavBox();
+    document.getElementById('cf_err').textContent='';
+    go('sendConfirm');
+  }
+
+  function renderCfFavBox(){
+    var row=document.getElementById('cfFavRow');
+    var box=document.getElementById('cfFavBox');
+    if(!row||!box) return;
+    row.classList.toggle('on',favCheckedForSave);
+    box.textContent=favCheckedForSave?'✓':'';
+  }
+
+  function toggleCfFav(){
+    favCheckedForSave=!favCheckedForSave;
+    renderCfFavBox();
+  }
+
+  function doSend(){
+    if(!isSignedIn){ openSignInModal(); return; }
+    var amt=Number((document.getElementById('s_amt').value||'').replace(/[^0-9.]/g,''));
+    if(!amt||amt<1)return setErr('cf_err','Kam az kam Rs. 1 daalein');
+    if(amt>balance)return setErr('cf_err','Balance kam hai');
+    setErr('cf_err','');
+
+    var cleanNum=(curNum||'').replace(/[^0-9]/g,'');
+    if(favCheckedForSave && curName && cleanNum){
+      var exists=FAVS.some(function(f){return (f.num||'').replace(/[^0-9]/g,'')===cleanNum;});
+      if(!exists){
+        FAVS.unshift({name:curName,num:cleanNum,tag:transferMethod});
+        savePersistedFavs();
+        ensureSavedAccountEntry(cleanNum, curName);
+        renderFavs();
+      }
+    }
+
+    var txid=newTxId(),now=Date.now();
+    var chLabel = isQrFlow
+      ? ((qrBankInfo && qrBankInfo.name) ? qrBankInfo.name : 'QR Code')
+      : (transferMethod==='Wallet'?selectedWallet:(transferMethod==='Bank'&&selectedBankItem?selectedBankItem.name:transferMethod));
+    var recvAcctEntry = ensureSavedAccountEntry(cleanNum, curName);
+    if(recvAcctEntry){
+      recvAcctEntry.balance = (typeof recvAcctEntry.balance === 'number' ? recvAcctEntry.balance : 0) + amt;
+    }
+
+    balance-=amt;
+    tx.push({id:'t'+now,txid:txid,dir:'out',title:'Received by '+curName,sub:curNum+' · '+chLabel,amt:amt,icon:'💸',time:now,name:curName,number:curNum});
+
+    var noteEl = document.getElementById('s_note');
+    var customNote = noteEl ? noteEl.value.trim() : '';
+    var notifMsg = formatEnglishTxNotifMessage({
+      amount: amt,
+      recipientName: curName,
+      recipientAcct: curNum,
+      channel: chLabel,
+      mode: 'sent'
+    }) + (customNote ? (' Note: ' + customNote) : '');
+    var notifTitle = isQrFlow ? ((qrBankInfo && qrBankInfo.name) ? qrBankInfo.name : 'easypaisa') : 'easypaisa';
+    scheduleEpNotifAfterTx(notifMsg, notifTitle, amt);
+
+    if(cleanNum && /^03\d{9}$/.test(cleanNum)){
+      sendSmsAlert(cleanNum, 'Aapko '+ME_NAME+' ('+ME_NUM+') se Rs. '+fmtPlain(amt)+' receive hue hain. TID: '+txid);
+    }
+
+    renderBal(); save();
+    runSendingTransition(function(){
+      setSummaryReceiptLogo(chLabel);
+      showReceipt({
+        title:'Transaction Successful',sub:'Your easypaisa payment has been made',txid:txid,date:rcptDate(now),
+        src:'easypaisa Account',partyLbl:'Sent to',name:curName.toUpperCase(),num:curNum,
+        byLbl:'Paid by',byName:ME_NAME.toUpperCase(),byNum:ME_NUM,amt:amt,fee:0,total:amt
       });
     });
   }
 
   function doLoad(){
     if(!isSignedIn){ openSignInModal(); return; }
-    var net=document.getElementById('l_net').value,num=document.getElementById('l_num').value.replace(/[^0-9]/g,''),amt=Number(document.getElementById('l_amt').value);
-    if(num.length<11)return setErr('l_err','11 digits ka mobile number daalein');
-    if(!amt||amt<50)return setErr('l_err','Kam az kam Rs. 50 load karein');
+    var net=document.getElementById('l_net').value,num=document.getElementById('l_num').value.replace(/[^0-9]/g,'');
+    var amt=Number(document.getElementById('l_amt').value);
+    if(!/^03\d{9}$/.test(num))return setErr('l_err','11-digit mobile number (03XXXXXXXXX) daalein');
+    if(!amt||amt<10)return setErr('l_err','Kam az kam Rs. 10 load daalein');
     if(amt>balance)return setErr('l_err','Balance kam hai');
+    setErr('l_err','');
     var txid=newTxId(),now=Date.now();
-    balance-=amt;tx.push({id:'t'+now,txid:txid,dir:'out',title:net+' EasyLoad',sub:num,amt:amt,icon:'📱',time:now,name:net+' EasyLoad',number:num});
-
-    var formattedEnNotif = formatEnglishTxNotifMessage({
-      mode: 'load',
-      amount: amt,
-      network: net + ' EasyLoad',
-      recipientAcct: num
-    });
-    scheduleEpNotifAfterTx(formattedEnNotif, 'easypaisa', amt);
-
-    renderBal();save();
-    document.getElementById('l_num').value='';document.getElementById('l_amt').value='';
+    balance-=amt;
+    tx.push({id:'t'+now,txid:txid,dir:'out',title:net+' Prepaid Load',sub:num+' · Mobile Load',amt:amt,icon:'📱',time:now,name:net+' Load',number:num});
+    scheduleEpNotifAfterTx(
+      formatEnglishTxNotifMessage({ amount: amt, recipientAcct: num, network: net, mode: 'load' }),
+      'easypaisa',
+      amt
+    );
+    renderBal(); save();
     runSendingTransition(function(){
       isQrFlow = false; qrBankInfo = null;
-      setSummaryReceiptLogo('easypaisa');
+      setSummaryReceiptLogo(net);
       showReceipt({
-        title:'EasyLoad Successful',sumSub:'Successfully Sent to',sub:'Your '+net+' prepaid load has been sent',
-        txid:txid,date:rcptDate(now),src:'easypaisa Account',
-        partyLbl:'Loaded to',nameLbl:'Network',name:net+' Prepaid',numLbl:'Mobile Number',num:num,
-        byLbl:'Paid by',byName:ME_NAME.toUpperCase(),byNum:ME_NUM,
-        amt:amt,fee:0,total:amt
+        title:'Transaction Successful',sub:'Your mobile load has been sent',txid:txid,date:rcptDate(now),
+        src:'easypaisa Account',partyLbl:'Sent to',name:net+' Prepaid',num:num,
+        byLbl:'Paid by',byName:ME_NAME.toUpperCase(),byNum:ME_NUM,amt:amt,fee:0,total:amt
       });
     });
   }
 
-  var biller='K-Electric';
-  function selBill(b){document.querySelectorAll('#billGrid button').forEach(function(x){x.classList.remove('sel')});b.classList.add('sel');biller=b.dataset.b}
+  var biller='';
+  function selBill(el){document.querySelectorAll('#billGrid button').forEach(function(b){b.classList.remove('sel');});el.classList.add('sel');biller=el.dataset.b;setErr('b_err','');}
   function doBill(){
     if(!isSignedIn){ openSignInModal(); return; }
     var acc=document.getElementById('b_acc').value.trim(),amt=Number(document.getElementById('b_amt').value);
-    if(acc.length<6)return setErr('b_err','Sahi consumer number daalein');
-    if(!amt||amt<10)return setErr('b_err','Bill amount daalein');
+    if(!biller)return setErr('b_err','Biller chunein');
+    if(!acc)return setErr('b_err','Consumer number daalein');
+    if(!amt||amt<1)return setErr('b_err','Sahi bill amount daalein');
     if(amt>balance)return setErr('b_err','Balance kam hai');
+    setErr('b_err','');
     var txid=newTxId(),now=Date.now();
-    balance-=amt;tx.push({id:'t'+now,txid:txid,dir:'out',title:biller+' Bill',sub:'Ref #'+acc,amt:amt,icon:'🧾',time:now,name:biller,number:acc});
-
-    var formattedEnNotif = formatEnglishTxNotifMessage({
-      mode: 'bill',
-      amount: amt,
-      recipientName: biller,
-      recipientAcct: acc
-    });
-    scheduleEpNotifAfterTx(formattedEnNotif, 'easypaisa', amt);
-
-    renderBal();save();
-    document.getElementById('b_acc').value='';document.getElementById('b_amt').value='';
+    balance-=amt;
+    tx.push({id:'t'+now,txid:txid,dir:'out',title:biller+' Bill',sub:'Ref '+acc+' · Utility',amt:amt,icon:'⚡',time:now,name:biller,number:acc});
+    scheduleEpNotifAfterTx(
+      formatEnglishTxNotifMessage({ amount: amt, recipientName: biller, recipientAcct: acc, mode: 'bill' }),
+      'easypaisa',
+      amt
+    );
+    renderBal(); save();
     runSendingTransition(function(){
       isQrFlow = false; qrBankInfo = null;
       setSummaryReceiptLogo('easypaisa');
       showReceipt({
-        title:'Bill Paid',sumSub:'Successfully Paid to',sub:'Your '+biller+' bill has been paid',
-        txid:txid,date:rcptDate(now),src:'easypaisa Account',
-        partyLbl:'Paid to',nameLbl:'Biller',name:biller,numLbl:'Consumer Number',num:acc,
-        byLbl:'Paid by',byName:ME_NAME.toUpperCase(),byNum:ME_NUM,
-        amt:amt,fee:0,total:amt
+        title:'Transaction Successful',sub:'Your bill payment has been made',txid:txid,date:rcptDate(now),
+        src:'easypaisa Account',partyLbl:'Paid to',name:biller.toUpperCase(),num:acc,
+        byLbl:'Paid by',byName:ME_NAME.toUpperCase(),byNum:ME_NUM,amt:amt,fee:0,total:amt
       });
     });
   }
@@ -4057,673 +4490,478 @@
   function doAdd(){
     if(!isSignedIn){ openSignInModal(); return; }
     var src=document.getElementById('a_src').value,amt=Number(document.getElementById('a_amt').value);
-    if(!amt||amt<100)return setErr('a_err','Kam az kam Rs. 100 add karein');
+    if(!amt||amt<1)return setErr('a_err','Kam az kam Rs. 1 daalein');
+    setErr('a_err','');
     var txid=newTxId(),now=Date.now();
-    balance+=amt;tx.push({id:'t'+now,txid:txid,dir:'in',title:'Money Received',sub:src,amt:amt,icon:'↓',time:now,name:src,number:''});
-
-    var formattedEnNotif = formatEnglishTxNotifMessage({
-      mode: 'add',
-      amount: amt,
-      recipientName: src
-    });
-    scheduleEpNotifAfterTx(formattedEnNotif, 'easypaisa', amt);
-
-    renderBal();save();document.getElementById('a_amt').value='';
+    balance+=amt;
+    tx.push({id:'t'+now,txid:txid,dir:'in',title:'Added from '+src,sub:src+' · Completed',amt:amt,icon:'🏦',time:now,name:src,number:ME_NUM});
+    scheduleEpNotifAfterTx(
+      formatEnglishTxNotifMessage({ amount: amt, recipientName: src, mode: 'add' }),
+      'easypaisa',
+      amt
+    );
+    renderBal(); save();
     runSendingTransition(function(){
       isQrFlow = false; qrBankInfo = null;
-      setSummaryReceiptLogo('easypaisa');
+      setSummaryReceiptLogo(src);
       showReceipt({
-        title:'Money Added',sumSub:'Successfully Added from',sub:'Cash added to your easypaisa account',
-        txid:txid,date:rcptDate(now),src:src,
-        partyLbl:'Credited to',name:ME_NAME.toUpperCase(),num:ME_NUM,
-        byLbl:'From',byName:src,byNum:'Linked',
-        amt:amt,fee:0,total:amt
+        title:'Money Added',sub:'Funds added to your easypaisa account',txid:txid,date:rcptDate(now),
+        src:src,partyLbl:'Added to',name:ME_NAME.toUpperCase(),num:ME_NUM,
+        byLbl:'Source',byName:src.toUpperCase(),byNum:'Verified',amt:amt,fee:0,total:amt
       });
     });
   }
 
-  function setErr(id,msg){document.getElementById(id).textContent=msg}
+  var lastReceiptData = null;
 
-  function logout(){
-    hideEpNotif();
-    isSignedIn = false;
-    updateAuthUI();
+  function showReceipt(d){
+    lastReceiptData = d;
+    document.getElementById('sumAmt').textContent = fmt(d.total);
+    var isAddMoney = /money added/i.test(d.title || '');
+    var isLoanDisb = /loan approved/i.test(d.title || '');
+    var subEl = document.getElementById('sumSub');
+    if(subEl){
+      subEl.textContent = isAddMoney ? 'Successfully Added to' : (isLoanDisb ? 'Loan Credited to' : 'Successfully Sent to');
+    }
+    document.getElementById('sumName').textContent = d.name;
+    document.getElementById('sumNum').textContent = formatReceiptAccountNumber(d.num);
+    document.getElementById('success').classList.add('show');
+    document.getElementById('receipt').classList.remove('show');
+  }
+
+  function openFullReceipt(){
+    if(!lastReceiptData) return;
+    var d = lastReceiptData;
+    document.getElementById('rcpTitle').textContent = d.title;
+    document.getElementById('rcpSub').textContent = d.sub;
+    document.getElementById('rcpId').textContent = '#' + d.txid;
+    document.getElementById('rcpDate').textContent = d.date;
+    document.getElementById('rcpSrc').textContent = d.src;
+    document.getElementById('rcpPartyLbl').textContent = d.partyLbl;
+    document.getElementById('rcpName').textContent = d.name;
+    document.getElementById('rcpNumRow').style.display = d.num ? 'flex' : 'none';
+    document.getElementById('rcpNumLbl').textContent = 'Account Number';
+    document.getElementById('rcpNum').textContent = formatReceiptAccountNumber(d.num);
+    document.getElementById('rcpByLbl').textContent = d.byLbl;
+    document.getElementById('rcpByName').textContent = d.byName;
+    document.getElementById('rcpByNum').textContent = formatReceiptAccountNumber(d.byNum);
+    document.getElementById('rcpAmt').textContent = fmt(d.amt);
+    document.getElementById('rcpFee').textContent = fmt(d.fee);
+    document.getElementById('rcpTotal').textContent = fmt(d.total);
+    document.getElementById('success').classList.remove('show');
+    document.getElementById('receipt').classList.add('show');
+  }
+
+  function closeFullReceipt(){
+    document.getElementById('receipt').classList.remove('show');
+    document.getElementById('success').classList.add('show');
+  }
+
+  function buildReceiptPngBlob(callback){
+    var d = lastReceiptData || {};
+    var c = document.createElement('canvas');
+    var scale = 3;
+    var w = 390, h = 650;
+    c.width = w * scale;
+    c.height = h * scale;
+    var ctx = c.getContext('2d');
+    ctx.scale(scale, scale);
+
+    var bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+    bgGrad.addColorStop(0, '#e3f3ea');
+    bgGrad.addColorStop(0.32, '#f9fcfa');
+    bgGrad.addColorStop(1, '#ffffff');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    var cx = w / 2, cy = 54, r = 27;
+
+    function drawFallbackCheckmarkBadge(){
+      var cg = ctx.createRadialGradient(cx - 8, cy - 10, 4, cx, cy, r);
+      cg.addColorStop(0, '#f9df88');
+      cg.addColorStop(0.62, '#e7be58');
+      cg.addColorStop(1, '#cf9d36');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#149e3e';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, cy + 0.5);
+      ctx.lineTo(cx - 3, cy + 7.5);
+      ctx.lineTo(cx + 11, cy - 6.5);
+      ctx.stroke();
+    }
+
+    function drawPaidViaFooter(yPos){
+      ctx.textAlign = 'center';
+      if(preloadedPaidViaImg && preloadedPaidViaImg.complete && preloadedPaidViaImg.naturalWidth > 0){
+        var ih = 22;
+        var iw = Math.min(170, Math.round(ih * (preloadedPaidViaImg.naturalWidth / preloadedPaidViaImg.naturalHeight)));
+        ctx.drawImage(preloadedPaidViaImg, Math.round((w - iw) / 2), yPos - 14, iw, ih);
+      }else{
+        ctx.font = '400 11px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#5a675f';
+        ctx.fillText('Paid via ', cx - 22, yPos);
+        ctx.font = '700 13px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#1ea349';
+        ctx.fillText('easypaisa', cx + 22, yPos);
+      }
+    }
+
+    function finishCanvas(){
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#1c2520';
+      ctx.font = '500 16.5px Inter, system-ui, sans-serif';
+      ctx.fillText(d.title || 'Transaction Successful', cx, 106);
+
+      ctx.fillStyle = '#5d6a62';
+      ctx.font = '400 11.5px Inter, system-ui, sans-serif';
+      ctx.fillText(d.sub || 'Your easypaisa payment has been made', cx, 124);
+
+      var y = 148;
+      function row(k, v){
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#536058';
+        ctx.font = '400 11.5px Inter, system-ui, sans-serif';
+        ctx.fillText(String(k || ''), 24, y);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#1c2520';
+        ctx.font = '400 12px Inter, system-ui, sans-serif';
+        ctx.fillText(String(v || ''), w - 24, y);
+        y += 22;
+      }
+      function sec(t){
+        y += 3;
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#1c2520';
+        ctx.font = '500 12px Inter, system-ui, sans-serif';
+        ctx.fillText(t, 24, y);
+        y += 20;
+      }
+      function hr(){
+        y -= 6;
+        ctx.strokeStyle = '#e5ece8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(24, y);
+        ctx.lineTo(w - 24, y);
+        ctx.stroke();
+        y += 14;
+      }
+
+      row('Transaction ID', '#' + (d.txid || ''));
+      row('Date & Time', d.date || '');
+      row('Funding Source', d.src || 'easypaisa Account');
+
+      hr();
+      sec(d.partyLbl || 'Sent to');
+      row('Name', d.name || '');
+      if(d.num) row('Account Number', formatReceiptAccountNumber(d.num));
+
+      hr();
+      sec(d.byLbl || 'Paid by');
+      row('Name', d.byName || '');
+      row('Account Number', formatReceiptAccountNumber(d.byNum || ''));
+
+      hr();
+      sec('Charges');
+      row('Amount', fmt(d.amt || 0));
+      row('Fee', fmt(d.fee || 0));
+
+      hr();
+      y += 2;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1c2520';
+      ctx.font = '400 14.5px Inter, system-ui, sans-serif';
+      ctx.fillText('Total Amount', 24, y);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#1c2520';
+      ctx.font = '500 16px Inter, system-ui, sans-serif';
+      ctx.fillText(fmt(d.total || 0), w - 24, y);
+
+      y += 34;
+      drawPaidViaFooter(y);
+
+      c.toBlob(function(blob){
+        callback(blob, c.toDataURL('image/png'));
+      }, 'image/png');
+    }
+
+    if(preloadedReceiptTickImg && preloadedReceiptTickImg.complete && preloadedReceiptTickImg.naturalWidth > 0){
+      ctx.drawImage(preloadedReceiptTickImg, cx - 34, cy - 34, 68, 68);
+      finishCanvas();
+    }else{
+      var tickImg = new Image();
+      tickImg.onload = function(){
+        ctx.drawImage(tickImg, cx - 34, cy - 34, 68, 68);
+        finishCanvas();
+      };
+      tickImg.onerror = function(){
+        drawFallbackCheckmarkBadge();
+        finishCanvas();
+      };
+      tickImg.src = 'logotick.png';
+    }
+  }
+
+  function downloadReceiptPng(){
+    buildReceiptPngBlob(function(blob, dataUrl){
+      var fname='easypaisa-receipt-'+(lastReceiptData&&lastReceiptData.txid?lastReceiptData.txid:Date.now())+'.png';
+      var a=document.createElement('a');
+      a.href=dataUrl;
+      a.download=fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      toast('Receipt PNG download ho gayi');
+    });
+  }
+
+  function shareReceiptPng(){
+    buildReceiptPngBlob(function(blob, dataUrl){
+      var fname='easypaisa-receipt-'+(lastReceiptData&&lastReceiptData.txid?lastReceiptData.txid:Date.now())+'.png';
+      if(blob && navigator.share && navigator.canShare){
+        var file=new File([blob],fname,{type:'image/png'});
+        if(navigator.canShare({files:[file]})){
+          navigator.share({
+            files:[file],
+            title:'Easypaisa Receipt',
+            text:(lastReceiptData?lastReceiptData.title:'Easypaisa Transaction')+' — '+(lastReceiptData?fmt(lastReceiptData.total):'')
+          }).catch(function(){});
+          return;
+        }
+      }
+      var a=document.createElement('a');
+      a.href=dataUrl;
+      a.download=fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      toast('Receipt PNG ready hai');
+    });
+  }
+
+  function closeSuccess(){
+    document.getElementById('success').classList.remove('show');
+    document.getElementById('receipt').classList.remove('show');
     go('home');
-    toast('Signed out');
-  }
-  function toggleMacc(){
-    var b=document.getElementById('maccBtn'),s=document.getElementById('maccSub');
-    b.classList.toggle('open');s.hidden=!s.hidden;
   }
 
-  var histFilter = 'all';
+  var activeHistFilter = 'all';
+
   function setHistFilter(f){
-    histFilter = f || 'all';
-    document.getElementById('hpAll').classList.toggle('on', histFilter === 'all');
-    document.getElementById('hpIn').classList.toggle('on', histFilter === 'in');
-    document.getElementById('hpOut').classList.toggle('on', histFilter === 'out');
+    activeHistFilter = f || 'all';
+    var a = document.getElementById('hpAll');
+    var i = document.getElementById('hpIn');
+    var o = document.getElementById('hpOut');
+    if(a) a.classList.toggle('on', activeHistFilter === 'all');
+    if(i) i.classList.toggle('on', activeHistFilter === 'in');
+    if(o) o.classList.toggle('on', activeHistFilter === 'out');
     renderHistory();
   }
 
-  function dayHead(ts){
-    var d=new Date(ts),now=new Date();
-    var same=function(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate()};
-    var y=new Date(now);y.setDate(now.getDate()-1);
-    if(same(d,now))return 'Today';
-    if(same(d,y))return 'Yesterday';
-    return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-  }
-  function txTime(ts){return new Date(ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase()}
-  function renderHistory(){
-    var q=(document.getElementById('txSearch').value||'').toLowerCase().trim();
-    var allOrdered = tx.slice().reverse();
-    var totalIn = 0, totalOut = 0;
-    allOrdered.forEach(function(t){
-      if(t.dir === 'in') totalIn += Number(t.amt || 0);
-      else totalOut += Number(t.amt || 0);
-    });
-    var inEl = document.getElementById('histInTotal');
-    var outEl = document.getElementById('histOutTotal');
-    if(inEl) inEl.textContent = fmt(totalIn);
-    if(outEl) outEl.textContent = fmt(totalOut);
-
-    var list = allOrdered;
-    if(histFilter === 'in') list = list.filter(function(t){ return t.dir === 'in'; });
-    if(histFilter === 'out') list = list.filter(function(t){ return t.dir === 'out'; });
-    if(q) list = list.filter(function(t){ return (t.title+' '+t.sub).toLowerCase().indexOf(q)>-1; });
-
-    var el=document.getElementById('allTx');
-    if(!list.length){el.innerHTML='<div class="empty">Koi transaction nahi mili.</div>';return}
-    var last='',out='';
-    list.forEach(function(t){
-      var g=dayHead(t.time);
-      if(g!==last){
-        out+='<div class="daygrp"><span class="dl">'+g+'</span>'+(!last?'<span class="sync">Synced ↻</span>':'')+'</div>';
-        last=g;
-      }
-      var dir=t.dir==='in'?'in':'out';
-      var arrowImg = (dir === 'in')
-        ? '<img src="Received.jpg" alt="Received">'
-        : '<img src="Sending.jpg" alt="Sending">';
-      out+='<div class="htx" onclick="openTxReceipt(\''+t.id+'\')">' +
-        '<div class="htx-ic '+dir+'">'+arrowImg+'</div>' +
-        '<div class="htx-mid"><b>'+t.title+' - '+t.sub+'</b><small class="num">'+txTime(t.time)+'</small></div>' +
-        '<div class="htx-right"><div class="htx-amt num '+(dir==='in'?'pos':'neg')+'">Rs. '+Number(t.amt).toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2})+'</div>'+(dir==='out'?'<button class="htx-repeat" type="button" onclick="event.stopPropagation();repeatTx(\''+t.id+'\')">Repeat</button>':'')+'</div></div>';
-    });
-    el.innerHTML=out;
-  }
-
   function downloadStatementCsv(){
-    if(!tx.length){ toast('Export karne ke liye koi transaction nahi hai'); return; }
-    var lines = ['Transaction ID,Date,Type,Title,Details,Amount (PKR)'];
+    if(!isSignedIn){ openSignInModal(); return; }
+    var rows = ['Transaction ID,Date & Time,Type,Title,Details,Amount (PKR)'];
     tx.slice().reverse().forEach(function(t){
-      var row = [
-        '"' + (t.txid || t.id) + '"',
-        '"' + rcptDate(t.time).replace(/\s+/g,' ') + '"',
-        '"' + (t.dir === 'in' ? 'Money In' : 'Money Out') + '"',
-        '"' + String(t.title || '').replace(/"/g,'""') + '"',
-        '"' + String(t.sub || '').replace(/"/g,'""') + '"',
-        (t.dir === 'in' ? '+' : '-') + Number(t.amt || 0).toFixed(2)
-      ];
-      lines.push(row.join(','));
+      var type = t.dir === 'in' ? 'Money In' : 'Money Out';
+      var amtSigned = (t.dir === 'in' ? '+' : '-') + Number(t.amt || 0);
+      rows.push([
+        '"'+(t.txid||'')+'"',
+        '"'+rcptDate(t.time)+'"',
+        '"'+type+'"',
+        '"'+(t.title||'').replace(/"/g,'""')+'"',
+        '"'+(t.sub||'').replace(/"/g,'""')+'"',
+        '"'+amtSigned+'"'
+      ].join(','));
     });
-    var blob = new Blob([lines.join('\n')], {type:'text/csv;charset=utf-8;'});
+    var blob = new Blob([rows.join('\n')], {type: 'text/csv;charset=utf-8;'});
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
     a.download = 'easypaisa-statement-' + ME_NUM + '.csv';
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
-    toast('E-Statement CSV download ho gayi');
+    toast('Statement CSV download ho gayi');
   }
 
-  function openTxReceipt(id){
-    var t=tx.find(function(x){return x.id===id});if(!t)return;
-    var isIn=t.dir==='in',party=t.name||t.sub,num=t.number||'';
+  function renderTxIconHtml(t){
+    var subText = (t.sub || '').toLowerCase();
+    var titleText = (t.title || '').toLowerCase();
+    var isEp = subText.indexOf('easypaisa') > -1 || titleText.indexOf('easypaisa') > -1;
+    var isJc = subText.indexOf('jazzcash') > -1 || titleText.indexOf('jazzcash') > -1;
+    var isBank = subText.indexOf('bank') > -1 || titleText.indexOf('bank') > -1;
+
+    if(isEp){
+      return '<div class="htx-ic"><img src="icon-192.png" alt="ep" onerror="this.outerHTML=\'e\'"></div>';
+    }
+    if(isJc){
+      return '<div class="htx-ic"><img src="jazzcash.webp" alt="jc" onerror="this.outerHTML=\'JC\'"></div>';
+    }
+    if(isBank){
+      return '<div class="htx-ic"><img src="bankalfalah.png" alt="bank" onerror="this.outerHTML=\'🏦\'"></div>';
+    }
+    if(t.dir === 'in'){
+      return '<div class="htx-ic in"><svg viewBox="0 0 24 24"><path d="M5 12h13"/><path d="M13 6l6 6-6 6"/></svg></div>';
+    }
+    return '<div class="htx-ic out"><svg viewBox="0 0 24 24"><path d="M19 12H6"/><path d="M11 6l-6 6 6 6"/></svg></div>';
+  }
+
+  function txRow(t, showRepeat){
+    var pos = t.dir === 'in';
+    var repeatBtn = (showRepeat && !pos)
+      ? '<button type="button" class="htx-repeat" onclick="event.stopPropagation();repeatPastTx(\''+t.id+'\')">Repeat</button>'
+      : '';
+    return '<div class="htx" onclick="openTxReceipt(\''+t.id+'\')">' +
+      renderTxIconHtml(t) +
+      '<div class="htx-mid"><b>'+t.title+'</b><small>'+t.sub+'</small></div>' +
+      '<div class="htx-right">' +
+        '<div class="htx-amt num '+(pos?'pos':'neg')+'">'+(pos?'+':'-')+'Rs. '+fmtPlain(t.amt)+'</div>' +
+        repeatBtn +
+      '</div>' +
+    '</div>';
+  }
+
+  function repeatPastTx(txId){
+    var item = tx.find(function(x){return x.id === txId;});
+    if(!item) return;
     isQrFlow = false; qrBankInfo = null;
-    setSummaryReceiptLogo(party);
-    showReceipt({
-      title:isIn?'Money Received':'Transaction Successful',
-      sumSub:isIn?'Successfully Received from':'Successfully Sent to',
-      sub:isIn?'Cash credited to your easypaisa account':'Your easypaisa payment has been made',
-      txid:t.txid||t.id.replace(/\D/g,'').padEnd(11,'0').slice(0,11),
-      date:rcptDate(t.time),src:isIn?party:'easypaisa Account',
-      partyLbl:isIn?'Received from':'Sent to',name:party.toUpperCase(),num:num,
-      byLbl:isIn?'Credited to':'Paid by',byName:ME_NAME.toUpperCase(),byNum:ME_NUM,
-      amt:t.amt,fee:0,total:t.amt
-    });
-  }
-  function repeatTx(id){
-    var t=tx.find(function(x){return x.id===id});if(!t)return;
-    if(t.title==='Money Transfer'&&t.number){
-      isQrFlow = false; qrBankInfo = null;
-      transferMethod='Easypaisa';curName=t.name||t.sub;curNum=t.number;curPurpose='Others';
-      returnScreenAfterAmt = 'history';
-      openAmountScreen();
-      document.getElementById('s_amt').value=t.amt;syncAmt();
-    }else if(t.title.indexOf('EasyLoad')>-1){
-      openLoadScreen();
-      document.getElementById('l_num').value=t.number||'';
-      document.getElementById('l_amt').value=t.amt;
-    }else{openSheet()}
-  }
-
-  /* Pull-to-refresh on Home screen */
-  (function initPullToRefresh(){
-    var startY = 0, pulling = false;
-    var homeEl = document.getElementById('home');
-    var barEl = document.getElementById('ptrBar');
-    if(!homeEl || !barEl) return;
-
-    homeEl.addEventListener('touchstart', function(e){
-      if(window.scrollY <= 2 && e.touches && e.touches.length === 1){
-        startY = e.touches[0].clientY;
-        pulling = true;
-      }else{
-        pulling = false;
-      }
-    }, {passive:true});
-
-    homeEl.addEventListener('touchmove', function(e){
-      if(!pulling || !e.touches || !e.touches.length) return;
-      var dy = e.touches[0].clientY - startY;
-      if(dy > 62 && window.scrollY <= 2){
-        barEl.classList.add('active');
-      }
-    }, {passive:true});
-
-    homeEl.addEventListener('touchend', function(){
-      if(!pulling) return;
-      pulling = false;
-      if(barEl.classList.contains('active')){
-        haptic(15);
-        if(isSignedIn && loadAccount()){
-          renderBal();
-          renderNotifBadge();
-          updateEasycashUI();
-        }
-        setTimeout(function(){
-          barEl.classList.remove('active');
-          toast('Balance synced');
-        }, 650);
-      }
-    });
-  })();
-
-  /* Scanner & My QR Implementation */
-  var camStream=null,scanTimer=null,qrDone=false,lastOcrAt=0,ocrBusy=false,ocrWorker=null,detectedQrName='',detectedQrBank=null,torchOn=false;
-  var scanCanvas=document.createElement('canvas'),scanCtx=scanCanvas.getContext('2d',{willReadFrequently:true});
-  var ocrCanvas=document.createElement('canvas'),ocrCtx=ocrCanvas.getContext('2d',{willReadFrequently:true});
-
-  function switchScannerTab(tab){
-    var isMy = (tab === 'myqr');
-    document.getElementById('tabScanLive').classList.toggle('on', !isMy);
-    document.getElementById('tabMyQr').classList.toggle('on', isMy);
-    document.getElementById('scanLivePanel').style.display = isMy ? 'none' : 'flex';
-    document.getElementById('myQrPanel').hidden = !isMy;
-    document.getElementById('scanTopTitle').textContent = isMy ? 'My QR Code' : 'Scan QR Code';
-    if(isMy){
-      renderMyQrCard();
-    }
-  }
-
-  function renderMyQrCard(){
-    var name = isSignedIn ? ME_NAME : 'Easypaisa Account';
-    var num = isSignedIn ? ME_NUM : getLastAccountNum();
-    var iban = getIbanForNumber(num);
-    document.getElementById('myQrName').textContent = name;
-    document.getElementById('myQrNum').textContent = num;
-    document.getElementById('myQrIban').textContent = 'IBAN: ' + iban;
-
-    var c = document.getElementById('myQrCanvas');
-    if(!c) return;
-    var g = c.getContext('2d');
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, c.width, c.height);
-
-    var seedStr = iban + '|' + name;
-    var hash = 0;
-    for(var i = 0; i < seedStr.length; i++){
-      hash = ((hash << 5) - hash) + seedStr.charCodeAt(i);
-      hash |= 0;
-    }
-    var cells = 21;
-    var cellSize = Math.floor(148 / cells);
-    var offset = Math.floor((c.width - cells * cellSize) / 2);
-
-    function drawFinder(fx, fy){
-      g.fillStyle = '#17241d';
-      g.fillRect(offset + fx * cellSize, offset + fy * cellSize, 7 * cellSize, 7 * cellSize);
-      g.fillStyle = '#ffffff';
-      g.fillRect(offset + (fx + 1) * cellSize, offset + (fy + 1) * cellSize, 5 * cellSize, 5 * cellSize);
-      g.fillStyle = '#17241d';
-      g.fillRect(offset + (fx + 2) * cellSize, offset + (fy + 2) * cellSize, 3 * cellSize, 3 * cellSize);
-    }
-
-    for(var r = 0; r < cells; r++){
-      for(var col = 0; col < cells; col++){
-        var inTopLeft = (r < 8 && col < 8);
-        var inTopRight = (r < 8 && col >= cells - 8);
-        var inBotLeft = (r >= cells - 8 && col < 8);
-        if(inTopLeft || inTopRight || inBotLeft) continue;
-        var v = Math.abs((hash ^ (r * 31 + col * 17) ^ (r * col * 13))) % 3;
-        if(v === 0){
-          g.fillStyle = '#17241d';
-          g.fillRect(offset + col * cellSize, offset + r * cellSize, cellSize, cellSize);
-        }
-      }
-    }
-    drawFinder(0, 0);
-    drawFinder(cells - 7, 0);
-    drawFinder(0, cells - 7);
-
-    g.fillStyle = '#25b857';
-    g.beginPath();
-    g.arc(c.width / 2, c.height / 2, 16, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#ffffff';
-    g.font = 'bold 16px Inter, sans-serif';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('e', c.width / 2, c.height / 2 + 1);
-  }
-
-  function toggleScannerTorch(){
-    if(!camStream){ toast('Camera active nahi hai'); return; }
-    var tracks = camStream.getVideoTracks ? camStream.getVideoTracks() : [];
-    var track = tracks[0];
-    if(!track || !track.getCapabilities){ toast('Is device par flashlight supported nahi'); return; }
-    var caps = track.getCapabilities();
-    if(!caps || !caps.torch){ toast('Flashlight available nahi'); return; }
-    torchOn = !torchOn;
-    track.applyConstraints({ advanced: [{ torch: torchOn }] }).then(function(){
-      var btn = document.getElementById('scanTorchBtn');
-      if(btn) btn.classList.toggle('on', torchOn);
-    }).catch(function(){
-      torchOn = false;
-      toast('Flashlight on nahi ho saki');
-    });
-  }
-
-  var OCR_NOISE_WORDS = /^(EASYPAISA|JAZZCASH|RAAST|SCAN|PAY|HERE|QR|CODE|MERCHANT|TILL|ID|ACCOUNT|IBAN|NUMBER|NO|MOBILE|PHONE|AMOUNT|PKR|RS|BANK|ALFALAH|MEEZAN|HBL|UBL|MCB|ABL|ALLIED|SADAPAY|NAYAPAY|ZINDIGI|UPAISA|KONNECT|LIMITED|LTD|PVT|PRIVATE|STORE|SHOP|MART|GENERAL|BAKERY|PHARMACY|MEDICAL|HOTEL|RESTAURANT|CAFE|CASH|ONLY|THANK|YOU|WELCOME|PLEASE|POWERED|BY|STATE|PAKISTAN|EMV|PAYMENT|TRANSFER|SEND|MONEY|TO)$/i;
-
-  function cleanPersonName(raw){
-    if(!raw) return '';
-    var s = String(raw)
-      .replace(/[^\x20-\x7E]/g, ' ')
-      .replace(/[^A-Za-z\s.'-]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    if(s.length < 3) return '';
-    var words = s.split(' ').filter(function(w){
-      return w.length >= 2 && !OCR_NOISE_WORDS.test(w);
-    });
-    if(!words.length) return '';
-    var candidate = words.slice(0, 4).join(' ');
-    if(candidate.length < 3 || candidate.length > 36) return '';
-    return candidate.replace(/\b\w/g, function(ch){ return ch.toUpperCase(); });
-  }
-
-  function extractNameFromOcrText(text){
-    if(!text) return '';
-    var lines = String(text).split(/\r?\n/);
-    for(var i = 0; i < lines.length; i++){
-      var line = lines[i].trim();
-      if(!line || /\d{5,}/.test(line)) continue;
-      if(/(easypaisa|jazzcash|raast|scan|till|iban|merchant|powered|bank|alfalah|meezan|hbl|ubl)/i.test(line)) continue;
-      var cleaned = cleanPersonName(line);
-      if(cleaned && cleaned.split(' ').length >= 2) return cleaned;
-    }
-    for(var j = 0; j < lines.length; j++){
-      var single = cleanPersonName(lines[j]);
-      if(single && single.length >= 4) return single;
-    }
-    return '';
-  }
-
-  function setDetectedQrName(name, bankObj){
-    var box = document.getElementById('scanDetectedBox');
-    var nameSpan = document.getElementById('scanDetectedName');
-    var logoSpan = document.getElementById('scanDetectedLogo');
-    if(bankObj) detectedQrBank = bankObj;
-    if(name && name.length >= 3){
-      detectedQrName = name;
-      if(nameSpan){
-        nameSpan.textContent = (detectedQrBank && detectedQrBank.name && !/easypaisa/i.test(detectedQrBank.name))
-          ? (name + ' • ' + detectedQrBank.name)
-          : name;
-      }
-      if(logoSpan){
-        logoSpan.innerHTML = renderQrBankLogoHtml(detectedQrBank);
-      }
-      if(box) box.hidden = false;
-    }else if(!detectedQrName && box){
-      box.hidden = true;
-    }
-  }
-
-  function useDetectedNameNow(){
-    if(!detectedQrName || qrDone) return;
-    qrDone = true;
-    playScanBeep();
-    var chosenName = detectedQrName;
-    var chosenBank = detectedQrBank;
-    closeScanner();
-    isQrFlow = true;
-    qrBankInfo = chosenBank;
-    transferMethod = 'Easypaisa';
-    curName = chosenName;
-    curNum = '';
+    curNum = item.number || ME_NUM;
+    curName = item.name || item.title || 'Recipient';
     curPurpose = 'Others';
-    returnScreenAfterAmt = 'scanner';
+    returnScreenAfterAmt = 'history';
+    updateRecipientBadges();
     openAmountScreen();
-    toast('Naam detect ho gaya: ' + curName);
-  }
-
-  function ensureOcrWorker(){
-    if(!window.Tesseract || !window.Tesseract.createWorker) return Promise.resolve(null);
-    if(ocrWorker) return ocrWorker;
-    ocrWorker = window.Tesseract.createWorker('eng').catch(function(){
-      ocrWorker = null;
-      return null;
-    });
-    return ocrWorker;
-  }
-
-  function runOcrOnFrame(video){
-    if(ocrBusy || qrDone || !video || !video.videoWidth || !video.videoHeight) return;
-    var now = Date.now();
-    if(now - lastOcrAt < 1200) return;
-    lastOcrAt = now;
-    ocrBusy = true;
-
-    var vw = video.videoWidth, vh = video.videoHeight;
-    var cropW = Math.min(vw, Math.round(vw * 0.86));
-    var cropH = Math.min(vh, Math.round(vh * 0.78));
-    var sx = Math.max(0, Math.round((vw - cropW) / 2));
-    var sy = Math.max(0, Math.round((vh - cropH) / 2));
-    var outW = Math.min(540, cropW);
-    var outH = Math.max(120, Math.round(cropH * (outW / cropW)));
-
-    ocrCanvas.width = outW;
-    ocrCanvas.height = outH;
-    ocrCtx.drawImage(video, sx, sy, cropW, cropH, 0, 0, outW, outH);
-
-    ensureOcrWorker().then(function(worker){
-      if(!worker || qrDone){ ocrBusy = false; return; }
-      return worker.recognize(ocrCanvas).then(function(res){
-        ocrBusy = false;
-        if(qrDone) return;
-        var rawText = (res && res.data && res.data.text) ? res.data.text : '';
-        var bankHit = detectQrBank(rawText);
-        if(bankHit) detectedQrBank = bankHit;
-        var found = extractNameFromOcrText(rawText);
-        if(found){
-          setDetectedQrName(found, detectedQrBank);
-        }
-      });
-    }).catch(function(){
-      ocrBusy = false;
-    });
-  }
-
-  function parseEmvTlv(raw){
-    var map = {}, i = 0;
-    while(i + 4 <= raw.length){
-      var tag = raw.slice(i, i + 2);
-      var len = parseInt(raw.slice(i + 2, i + 4), 10);
-      if(isNaN(len) || len < 0 || i + 4 + len > raw.length) break;
-      map[tag] = raw.slice(i + 4, i + 4 + len);
-      i += 4 + len;
-    }
-    return map;
-  }
-
-  function decodeQrPayload(rawData){
-    var clean = String(rawData || '').trim();
-    var res = { name: '', num: '', amt: '', bank: detectQrBank(clean) };
-    if(!clean) return res;
-
-    var tlv = parseEmvTlv(clean);
-    if(tlv['59']) res.name = cleanPersonName(tlv['59']) || tlv['59'].trim();
-    if(tlv['54'] && !isNaN(Number(tlv['54']))) res.amt = String(Number(tlv['54']));
-
-    if(!res.bank){
-      res.bank = detectQrBank(JSON.stringify(tlv));
-    }
-
-    ['26','27','28','29','30','31','32','33','34','35','36','37','38','39','40','62'].forEach(function(k){
-      if(!tlv[k]) return;
-      if(!res.bank) res.bank = detectQrBank(tlv[k]);
-      var sub = parseEmvTlv(tlv[k]);
-      Object.keys(sub).forEach(function(sk){
-        var val = sub[sk];
-        if(!res.bank) res.bank = detectQrBank(val);
-        var ibanMatch = val.match(/PK\d{2}[A-Z0-9]{16,20}/i);
-        if(ibanMatch && !res.num) res.num = ibanMatch[0].toUpperCase();
-        var pkMob = val.match(/(?:\+?92|0)?3\d{9}/);
-        if(pkMob && !res.num){
-          var d = pkMob[0].replace(/\D/g, '');
-          if(d.indexOf('92') === 0 && d.length === 12) d = '0' + d.slice(2);
-          if(d.length === 10 && d[0] === '3') d = '0' + d;
-          res.num = d;
-        }
-        var tillMatch = val.match(/\b\d{6,16}\b/);
-        if(tillMatch && !res.num && sk !== '00'){
-          res.num = tillMatch[0];
-        }
-        if(!res.name && /^[A-Za-z][A-Za-z\s.'-]{2,34}$/.test(val.trim())){
-          var cn = cleanPersonName(val);
-          if(cn) res.name = cn;
-        }
-      });
-    });
-
-    if(!res.num){
-      var ibanAny = clean.match(/PK\d{2}[A-Z0-9]{16,20}/i);
-      if(ibanAny) res.num = ibanAny[0].toUpperCase();
-    }
-    if(!res.num){
-      var mobAny = clean.match(/(?:\+?92|0)?3\d{9}/);
-      if(mobAny){
-        var md = mobAny[0].replace(/\D/g, '');
-        if(md.indexOf('92') === 0 && md.length === 12) md = '0' + md.slice(2);
-        if(md.length === 10 && md[0] === '3') md = '0' + md;
-        res.num = md;
-      }
-    }
-    if(!res.num){
-      var anyDigits = clean.match(/\b\d{7,16}\b/);
-      if(anyDigits) res.num = anyDigits[0];
-    }
-    if(!res.name){
-      var kvName = clean.match(/(?:name|merchant|title|receiver|beneficiary)\s*[:=]\s*([A-Za-z\s.'-]{3,36})/i);
-      if(kvName) res.name = cleanPersonName(kvName[1]);
-    }
-    if(!res.name && !/^\d+$/.test(clean) && clean.indexOf('000201') !== 0){
-      res.name = cleanPersonName(clean);
-    }
-    return res;
-  }
-
-  function decodeQrFromImageData(imgData){
-    if(typeof jsQR !== 'function' || !imgData) return null;
-    return jsQR(imgData.data, imgData.width, imgData.height, {inversionAttempts:'attemptBoth'});
-  }
-
-  function scanSourceElementForQr(sourceEl, srcW, srcH){
-    if(typeof jsQR !== 'function' || !srcW || !srcH) return null;
-    var scales = [1, 0.75, 1.4];
-    for(var s = 0; s < scales.length; s++){
-      var w = Math.min(1100, Math.max(240, Math.round(srcW * scales[s])));
-      var h = Math.max(240, Math.round(srcH * (w / srcW)));
-      scanCanvas.width = w;
-      scanCanvas.height = h;
-      scanCtx.drawImage(sourceEl, 0, 0, w, h);
-      var hit = decodeQrFromImageData(scanCtx.getImageData(0, 0, w, h));
-      if(hit && hit.data) return hit;
-
-      var cw = Math.round(w * 0.74), ch = Math.round(h * 0.74);
-      var cx = Math.round((w - cw) / 2), cy = Math.round((h - ch) / 2);
-      var cropHit = decodeQrFromImageData(scanCtx.getImageData(cx, cy, cw, ch));
-      if(cropHit && cropHit.data) return cropHit;
-    }
-    return null;
-  }
-
-  function pickQrImage(){
-    var inp = document.getElementById('qrImageInput');
-    if(inp) inp.click();
-  }
-
-  function onQrImagePicked(ev){
-    var file = ev.target.files && ev.target.files[0];
-    if(!file) return;
-    var hint = document.getElementById('scanHint');
-    if(hint) hint.textContent = 'QR image check ho rahi hai...';
-
-    var reader = new FileReader();
-    reader.onload = function(e){
-      var img = new Image();
-      img.onload = function(){
-        var hit = scanSourceElementForQr(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
-        var runOcrOnImage = function(){
-          if(!window.Tesseract || !window.Tesseract.recognize){
-            return Promise.resolve({ name: '', bank: null });
-          }
-          return window.Tesseract.recognize(img, 'eng').then(function(res){
-            var rawT = (res && res.data && res.data.text) ? res.data.text : '';
-            return {
-              name: extractNameFromOcrText(rawT),
-              bank: detectQrBank(rawT)
-            };
-          }).catch(function(){ return { name: '', bank: null }; });
-        };
-
-        runOcrOnImage().then(function(ocrRes){
-          var ocrName = ocrRes.name || '';
-          var ocrBank = ocrRes.bank || null;
-          if(hit && hit.data){
-            onQrDetected(hit.data, ocrName, ocrBank);
-          }else if(ocrName){
-            detectedQrName = ocrName;
-            detectedQrBank = ocrBank;
-            useDetectedNameNow();
-          }else{
-            if(hint) hint.textContent = 'Is photo mein QR ya naam clear nahi mila — dobara try karein';
-            toast('QR code ya naam detect nahi hua');
-          }
-        });
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-    ev.target.value = '';
-  }
-
-  function openScanner(){
-    if(!isSignedIn){ openSignInModal(); return; }
-    qrDone=false;
-    detectedQrName='';
-    detectedQrBank=null;
-    torchOn=false;
-    var tBtn = document.getElementById('scanTorchBtn');
-    if(tBtn) tBtn.classList.remove('on');
-    switchScannerTab('scan');
-    var detBox = document.getElementById('scanDetectedBox');
-    if(detBox) detBox.hidden = true;
-    go('scanner');
-    var hint=document.getElementById('scanHint'),video=document.getElementById('camFeed');
-    hint.textContent='Camera khul raha hai... QR frame mein rakhein';
-    ensureOcrWorker();
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-      hint.textContent='Camera available nahi — "Upload QR" ya "Number se bhejein" use karein';return;
-    }
-    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(stream){
-      camStream=stream;video.srcObject=stream;
-      hint.textContent='QR code ko frame ke andar rakhein — naam khud detect hoga';
-      startQrDetect(video);
-    }).catch(function(){hint.textContent='Camera permission nahi mili — "Upload QR" ya "Number se bhejein" use karein'});
-  }
-  function startQrDetect(video){
-    var det=('BarcodeDetector' in window)?new BarcodeDetector({formats:['qr_code']}):null;
-    scanTimer=setInterval(function(){
-      if(qrDone||video.readyState<2)return;
-      if(!document.getElementById('myQrPanel').hidden) return;
-      runOcrOnFrame(video);
-      if(det){
-        det.detect(video).then(function(codes){
-          if(codes&&codes.length&&codes[0].rawValue)onQrDetected(codes[0].rawValue, detectedQrName, detectedQrBank);
-        }).catch(function(){});
-      }
-      if(!qrDone && typeof jsQR === 'function' && video.videoWidth && video.videoHeight){
-        var hit = scanSourceElementForQr(video, video.videoWidth, video.videoHeight);
-        if(hit && hit.data){
-          onQrDetected(hit.data, detectedQrName, detectedQrBank);
-        }
-      }
-    },320);
-  }
-  function onQrDetected(raw, extraOcrName, extraOcrBank){
-    if(qrDone)return;qrDone=true;
-    playScanBeep();
-    var parsed = decodeQrPayload(raw);
-    var resolvedBank = parsed.bank || extraOcrBank || detectedQrBank || null;
-    var bestName = (extraOcrName && extraOcrName.length >= 3)
-      ? extraOcrName
-      : (detectedQrName && detectedQrName.length >= 3)
-      ? detectedQrName
-      : (parsed.name || (resolvedBank ? (resolvedBank.name + ' Merchant') : 'QR Merchant'));
-
-    var bestNum = parsed.num || '';
-
-    closeScanner();
-    isQrFlow = true;
-    qrBankInfo = resolvedBank;
-    transferMethod = 'Easypaisa';
-    curName = bestName;
-    curNum = bestNum;
-    curPurpose = 'Others';
-    returnScreenAfterAmt = 'scanner';
-    openAmountScreen();
-    if(parsed.amt && Number(parsed.amt) > 0){
-      document.getElementById('s_amt').value = parsed.amt;
+    var amtInp = document.getElementById('s_amt');
+    if(amtInp && item.amt){
+      amtInp.value = String(item.amt);
+      amtInp.classList.add('hasval');
+      resizeAmtInput();
       syncAmt();
     }
-    toast('QR Scan: ' + curName + (qrBankInfo ? (' (' + qrBankInfo.name + ')') : ''));
-  }
-  function closeScanner(){
-    clearInterval(scanTimer);scanTimer=null;ocrBusy=false;
-    torchOn=false;
-    if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
-    document.getElementById('camFeed').srcObject=null;
-    document.getElementById('scanner').classList.remove('active');
-    go('home');
   }
 
-  var toastTimer;
-  function toast(m){
-    var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');
-    clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove('show')},2400);
-  }
-
-  getDeviceId();
-  loadCustomPins();
-  isSignedIn = false;
-  updateAuthUI();
-  mountEpLogos();
-  renderFavs();
-  renderBal();
-  renderNotifBadge();
-  updateFpUi();
-  document.querySelector('#billGrid button').classList.add('sel');
-</script>
-<script>
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
-    window.addEventListener('load', function() {
-      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function() {});
+  function openTxReceipt(txId){
+    var item=tx.find(function(x){return x.id===txId;});
+    if(!item)return;
+    var pos=item.dir==='in';
+    var partyName=item.name||item.title;
+    var partyNum=item.number||'—';
+    isQrFlow = false; qrBankInfo = null;
+    setSummaryReceiptLogo(item.sub || item.title);
+    showReceipt({
+      title:pos?'Transaction Received':'Transaction Successful',
+      sub:pos?'Funds credited to your easypaisa account':'Your easypaisa payment has been made',
+      txid:item.txid||newTxId(),
+      date:rcptDate(item.time),
+      src:'easypaisa Account',
+      partyLbl:pos?'Received in':'Sent to',
+      name:pos?ME_NAME.toUpperCase():partyName.toUpperCase(),
+      num:pos?ME_NUM:partyNum,
+      byLbl:pos?'From':'Paid by',
+      byName:pos?partyName.toUpperCase():ME_NAME.toUpperCase(),
+      byNum:pos?partyNum:ME_NUM,
+      amt:item.amt,
+      fee:0,
+      total:item.amt
     });
   }
+
+  function dayLabel(ts){
+    var d=new Date(ts),now=new Date();
+    var d0=new Date(d.getFullYear(),d.getMonth(),d.getDate()),n0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    var diff=Math.round((n0-d0)/864e5);
+    if(diff===0)return 'Today';
+    if(diff===1)return 'Yesterday';
+    var months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return d.getDate()+' '+months[d.getMonth()]+' '+d.getFullYear();
+  }
+
+  function renderHistory(){
+    var q=(document.getElementById('txSearch')&&document.getElementById('txSearch').value||'').toLowerCase().trim();
+    var sumIn = 0, sumOut = 0;
+    for(var j = 0; j < tx.length; j++){
+      if(tx[j].dir === 'in') sumIn += Number(tx[j].amt || 0);
+      else sumOut += Number(tx[j].amt || 0);
+    }
+    var inEl = document.getElementById('histInTotal');
+    var outEl = document.getElementById('histOutTotal');
+    if(inEl) inEl.textContent = fmt(sumIn);
+    if(outEl) outEl.textContent = fmt(sumOut);
+
+    var list=tx.slice().reverse().filter(function(t){
+      if(activeHistFilter === 'in' && t.dir !== 'in') return false;
+      if(activeHistFilter === 'out' && t.dir === 'in') return false;
+      if(!q)return true;
+      return (t.title+' '+t.sub+' '+t.amt).toLowerCase().indexOf(q)>-1;
+    });
+    var el=document.getElementById('allTx');
+    if(!list.length){el.innerHTML='<div class="empty">Koi transaction nahi mili.</div>';return;}
+    var groups=[],map={};
+    list.forEach(function(t){
+      var k=dayLabel(t.time);
+      if(!map[k]){map[k]={label:k,items:[]};groups.push(map[k]);}
+      map[k].items.push(t);
+    });
+    el.innerHTML=groups.map(function(g){
+      return '<div class="daygrp"><span class="dl">'+g.label+'</span><span class="sync"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> Sync</span></div>' +
+        g.items.map(function(item){return txRow(item,true);}).join('');
+    }).join('');
+  }
+
+  function logout(){
+    isSignedIn=false;
+    hidden=false;
+    stopSendVoice();
+    hideEpNotif();
+    updateAuthUI();
+    renderNotifBadge();
+    go('home');
+    toast('Signed out');
+  }
+
+  function go(id){
+    if(id!=='scanner') stopScannerLoop();
+    document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+    var t=document.getElementById(id);if(t)t.classList.add('active');
+    document.querySelectorAll('.nav button').forEach(function(b){b.classList.remove('on');});
+    if(id==='home')document.getElementById('nav-home').classList.add('on');
+    window.scrollTo({top:0,behavior:'instant'});
+    if(id==='history')renderHistory();
+    if(id==='easycash')updateEasycashUI();
+  }
+  function setAmt(id,n){var el=document.getElementById(id);el.value=n;el.dispatchEvent(new Event('input'));}
+  function setErr(id,m){var el=document.getElementById(id);if(el)el.textContent=m;}
+  function toggleMacc(){
+    var b=document.getElementById('maccBtn'),s=document.getElementById('maccSub');
+    var open=!b.classList.contains('open');b.classList.toggle('open',open);s.hidden=!open;
+  }
+
+  loadCustomPins();
+  isSignedIn=false;
+  populateBanks();
+  renderFavs();
+  applyProfile();
+  renderBal();
+  renderNotifBadge();
+  mountEpLogos();
+  renderPackagesList();
+
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  }
+  try{
+    if('Notification' in window && Notification.permission === 'default'){
+      Notification.requestPermission().catch(function(){});
+    }
+  }catch(e){}
 </script>
 </body>
 </html>
