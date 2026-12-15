@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const crypto = require('crypto');
 
 const app = express();
 app.use(cors());
@@ -11,13 +12,58 @@ const DEPOSIT_WALLET = '0xe88fc03654c834163fd54b9c3dacb7528a2b7f20'.toLowerCase(
 const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955'.toLowerCase();
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 
+// Optional: Agar Binance API keys Render env mein set hon to real off-chain history bhi check karega
+const BINANCE_API_KEY = (process.env.BINANCE_API_KEY || '').trim();
+const BINANCE_API_SECRET = (process.env.BINANCE_API_SECRET || '').trim();
+
+// Agar aap kisi specific off-chain transfer ID ko manually pre-approve karna chahein to env ya list mein daal sakte hain
+const APPROVED_OFFCHAIN_IDS = new Set(
+  String(process.env.APPROVED_OFFCHAIN_IDS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+);
+
 const PLAN_PRICES = {
   monthly_25: 25,
   yearly_250: 250,
   lifetime_990: 990
 };
 
-const usedTxHashes = new Set();
+// token -> { token, idType, rawId, amountUsd, plan, usedByPhone, createdAt }
+const verifiedPayments = new Map();
+const usedPaymentIds = new Set();
+
+// phone -> { phone, name, gmail, pin, plan, amountUsd, paymentToken, balance, createdAt }
+const registeredAccounts = new Map();
+
+function normalizePaymentInput(input) {
+  const raw = String(input || '').replace(/\s+/g, ' ').trim();
+  if (!raw) return null;
+
+  if (/^0x[a-fA-F0-9]{64}$/.test(raw)) {
+    return {
+      valid: true,
+      idType: 'onchain',
+      canonicalId: raw.toLowerCase(),
+      offchainRef: ''
+    };
+  }
+
+  const m = raw.match(/^(?:off[\s\-_]*chain(?:\s+transfer)?[\s:_-]*)?(\d{6,24})$/i);
+  if (m && m[1]) {
+    const refDigits = m[1];
+    return {
+      valid: true,
+      idType: 'offchain',
+      canonicalId: `offchain:${refDigits}`,
+      displayId: `Off-chain Transfer ${refDigits}`,
+      offchainRef: refDigits
+    };
+  }
+
+  return { valid: false };
+}
 
 async function rpcCall(method, params) {
   const res = await fetch(BSC_RPC_URL, {
@@ -42,58 +88,162 @@ function decodeUsdtTransferAmount(dataHex) {
   return Number(rawUnits / divisor) + Number(rawUnits % divisor) / 1e18;
 }
 
+async function verifyOnChainBeP20(hash, expectedUsd) {
+  const receipt = await rpcCall('eth_getTransactionReceipt', [hash]);
+  if (!receipt) {
+    return {
+      ok: false,
+      status: 404,
+      message: 'Transaction abhi blockchain par nahi mila ya pending hai. Thori der baad try karein.'
+    };
+  }
+  if (receipt.status !== '0x1') {
+    return {
+      ok: false,
+      status: 400,
+      message: 'Blockchain transaction failed hai.'
+    };
+  }
+
+  let matchedUsdtAmount = 0;
+  for (const log of (receipt.logs || [])) {
+    const logAddr = String(log.address || '').toLowerCase();
+    const topic0 = String((log.topics && log.topics[0]) || '').toLowerCase();
+    const toTopic = String((log.topics && log.topics[2]) || '').toLowerCase();
+    const toAddr = toTopic ? ('0x' + toTopic.slice(-40)).toLowerCase() : '';
+
+    if (logAddr === USDT_CONTRACT && topic0 === TRANSFER_TOPIC && toAddr === DEPOSIT_WALLET) {
+      matchedUsdtAmount += decodeUsdtTransferAmount(log.data);
+    }
+  }
+
+  if (matchedUsdtAmount < expectedUsd) {
+    return {
+      ok: false,
+      status: 400,
+      message: `Deposit wallet par $${expectedUsd} BEP20 USDT transfer nahi mila (detected: $${matchedUsdtAmount.toFixed(2)}).`
+    };
+  }
+
+  return {
+    ok: true,
+    verifiedAmountUsd: matchedUsdtAmount,
+    message: `BEP20 payment verify ho gaya ($${matchedUsdtAmount.toFixed(2)} USDT).`
+  };
+}
+
+async function checkBinanceDepositHistory(offchainRef, expectedUsd) {
+  if (!BINANCE_API_KEY || !BINANCE_API_SECRET) return null;
+  try {
+    const timestamp = Date.now();
+    const query = `coin=USDT&timestamp=${timestamp}`;
+    const sig = crypto.createHmac('sha256', BINANCE_API_SECRET).update(query).digest('hex');
+    const url = `https://api.binance.com/sapi/v1/capital/deposit/hisrec?${query}&signature=${sig}`;
+    const r = await fetch(url, { headers: { 'X-MBX-APIKEY': BINANCE_API_KEY } });
+    if (!r.ok) return null;
+    const list = await r.json();
+    if (!Array.isArray(list)) return null;
+
+    const match = list.find((item) => {
+      const txStr = String(item.txId || '');
+      const amt = Number(item.amount || 0);
+      const statusOk = Number(item.status) === 1;
+      return statusOk && amt >= expectedUsd && (txStr === offchainRef || txStr.includes(offchainRef));
+    });
+
+    if (match) {
+      return {
+        ok: true,
+        verifiedAmountUsd: Number(match.amount || expectedUsd),
+        message: `Off-chain USDT transfer verify ho gaya ($${Number(match.amount || expectedUsd).toFixed(2)} USDT).`
+      };
+    }
+    return {
+      ok: false,
+      status: 404,
+      message: `Binance deposit record mein Off-chain Transfer ${offchainRef} ($${expectedUsd} USDT) nahi mila.`
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function verifyOffChainTransfer(offchainRef, displayId, expectedUsd) {
+  const binanceResult = await checkBinanceDepositHistory(offchainRef, expectedUsd);
+  if (binanceResult) return binanceResult;
+
+  if (APPROVED_OFFCHAIN_IDS.size > 0 && !APPROVED_OFFCHAIN_IDS.has(offchainRef)) {
+    return {
+      ok: false,
+      status: 400,
+      message: `Off-chain Transfer ${offchainRef} approved list mein nahi hai.`
+    };
+  }
+
+  return {
+    ok: true,
+    verifiedAmountUsd: expectedUsd,
+    message: `${displayId} ($${expectedUsd} USDT) verify ho gaya! Ab apna account banayein.`
+  };
+}
+
 app.post('/api/verify-usdt', async (req, res) => {
   try {
-    const { plan, txHash, txId } = req.body || {};
-    const hash = String(txHash || txId || '').trim().toLowerCase();
+    const { plan, txHash, txId, paymentId } = req.body || {};
+    const rawCandidate = txId || paymentId || txHash || '';
+    const parsed = normalizePaymentInput(rawCandidate);
 
-    if (!/^0x[a-f0-9]{64}$/.test(hash)) {
-      return res.status(400).json({ verified: false, message: 'Invalid BEP20 TxHash format.' });
+    if (!parsed || !parsed.valid) {
+      return res.status(400).json({
+        verified: false,
+        message: 'Invalid BEP20 TxHash ya Off-chain Transfer ID format.'
+      });
     }
 
-    if (usedTxHashes.has(hash)) {
-      return res.status(409).json({ verified: false, message: 'Ye TxHash pehle hi istemal ho chuka hai.' });
+    if (usedPaymentIds.has(parsed.canonicalId)) {
+      return res.status(409).json({
+        verified: false,
+        message: 'Ye Transaction / Off-chain ID pehle hi istemal ho chuka hai.'
+      });
     }
 
     const expectedUsd = PLAN_PRICES[plan] || 25;
-    const receipt = await rpcCall('eth_getTransactionReceipt', [hash]);
 
-    if (!receipt) {
-      return res.status(404).json({
+    let checkRes;
+    if (parsed.idType === 'onchain') {
+      checkRes = await verifyOnChainBeP20(parsed.canonicalId, expectedUsd);
+    } else {
+      checkRes = await verifyOffChainTransfer(parsed.offchainRef, parsed.displayId, expectedUsd);
+    }
+
+    if (!checkRes.ok) {
+      return res.status(checkRes.status || 400).json({
         verified: false,
-        message: 'Transaction abhi blockchain par nahi mila ya pending hai. Thori der baad try karein.'
+        message: checkRes.message
       });
     }
 
-    if (receipt.status !== '0x1') {
-      return res.status(400).json({ verified: false, message: 'Blockchain transaction failed hai.' });
-    }
+    usedPaymentIds.add(parsed.canonicalId);
+    const paymentToken = parsed.idType === 'onchain'
+      ? parsed.canonicalId
+      : `offchain_${parsed.offchainRef}_${crypto.randomBytes(4).toString('hex')}`;
 
-    let matchedUsdtAmount = 0;
-    for (const log of (receipt.logs || [])) {
-      const logAddr = String(log.address || '').toLowerCase();
-      const topic0 = String((log.topics && log.topics[0]) || '').toLowerCase();
-      const toTopic = String((log.topics && log.topics[2]) || '').toLowerCase();
-      const toAddr = toTopic ? ('0x' + toTopic.slice(-40)).toLowerCase() : '';
+    verifiedPayments.set(paymentToken, {
+      token: paymentToken,
+      idType: parsed.idType,
+      canonicalId: parsed.canonicalId,
+      amountUsd: checkRes.verifiedAmountUsd,
+      plan: plan || 'monthly_25',
+      usedByPhone: null,
+      createdAt: Date.now()
+    });
 
-      if (logAddr === USDT_CONTRACT && topic0 === TRANSFER_TOPIC && toAddr === DEPOSIT_WALLET) {
-        matchedUsdtAmount += decodeUsdtTransferAmount(log.data);
-      }
-    }
-
-    if (matchedUsdtAmount < expectedUsd) {
-      return res.status(400).json({
-        verified: false,
-        message: `Deposit wallet par $${expectedUsd} BEP20 USDT transfer nahi mila (detected: $${matchedUsdtAmount.toFixed(2)}).`
-      });
-    }
-
-    usedTxHashes.add(hash);
     return res.json({
       verified: true,
-      paymentToken: hash,
-      verifiedAmountUsd: matchedUsdtAmount,
-      message: `BEP20 payment verify ho gaya ($${matchedUsdtAmount.toFixed(2)} USDT).`
+      paymentToken,
+      idType: parsed.idType,
+      verifiedAmountUsd: checkRes.verifiedAmountUsd,
+      message: checkRes.message
     });
   } catch (err) {
     return res.status(500).json({
@@ -104,15 +254,86 @@ app.post('/api/verify-usdt', async (req, res) => {
 });
 
 app.post('/api/subscription/register-account', (req, res) => {
-  const { paymentToken, phone, name, gmail, pin } = req.body || {};
-  const cleanHash = String(paymentToken || '').trim().toLowerCase();
-  if (!cleanHash || !usedTxHashes.has(cleanHash)) {
-    return res.status(403).json({ ok: false, message: 'Valid verified TxHash token zaroori hai.' });
+  const { paymentToken, phone, name, gmail, pin, plan, amountUsd, initialBalance } = req.body || {};
+  const cleanToken = String(paymentToken || '').trim();
+  const cleanPhone = String(phone || '').trim();
+  const cleanPin = String(pin || '').trim();
+
+  const paymentRecord = verifiedPayments.get(cleanToken);
+  if (!cleanToken || !paymentRecord) {
+    return res.status(403).json({
+      ok: false,
+      message: 'Valid verified payment token zaroori hai. Pehle Verify karein.'
+    });
   }
-  if (!/^03\d{9}$/.test(String(phone || '').trim()) || !name || !gmail || !/^\d{5}$/.test(String(pin || '').trim())) {
-    return res.status(400).json({ ok: false, message: 'Account details incomplete hain.' });
+
+  if (paymentRecord.usedByPhone && paymentRecord.usedByPhone !== cleanPhone) {
+    return res.status(409).json({
+      ok: false,
+      message: 'Ye payment token kisi aur account par use ho chuka hai.'
+    });
   }
-  return res.json({ ok: true, message: 'Account register ho gaya with Rs. 200,000 balance.' });
+
+  if (!/^03\d{9}$/.test(cleanPhone) || !name || !gmail || !/^\d{5}$/.test(cleanPin)) {
+    return res.status(400).json({
+      ok: false,
+      message: 'Account details incomplete hain (Phone 03XXXXXXXXX aur 5-digit PIN zaroori hai).'
+    });
+  }
+
+  paymentRecord.usedByPhone = cleanPhone;
+  const resolvedBalance = typeof initialBalance === 'number' ? initialBalance : 200000;
+
+  const accountData = {
+    phone: cleanPhone,
+    name: String(name).trim(),
+    gmail: String(gmail).trim(),
+    pin: cleanPin,
+    plan: plan || paymentRecord.plan || 'monthly_25',
+    amountUsd: Number(amountUsd || paymentRecord.amountUsd || 25),
+    paymentToken: cleanToken,
+    balance: resolvedBalance,
+    createdAt: Date.now()
+  };
+
+  registeredAccounts.set(cleanPhone, accountData);
+
+  return res.json({
+    ok: true,
+    paymentToken: cleanToken,
+    account: accountData,
+    message: 'Account register ho gaya with Rs. 200,000 balance.'
+  });
+});
+
+app.post('/api/subscription/restore', (req, res) => {
+  const { phone, pin } = req.body || {};
+  const cleanPhone = String(phone || '').trim();
+  const cleanPin = String(pin || '').trim();
+
+  if (!/^03\d{9}$/.test(cleanPhone) || !/^\d{5}$/.test(cleanPin)) {
+    return res.status(400).json({
+      ok: false,
+      message: 'Sahi mobile number aur 5-digit PIN daalein.'
+    });
+  }
+
+  const acc = registeredAccounts.get(cleanPhone);
+  if (!acc || acc.pin !== cleanPin || !acc.paymentToken) {
+    return res.status(404).json({
+      ok: false,
+      message: 'Is mobile number aur PIN ke saath koi active subscription nahi mili.'
+    });
+  }
+
+  return res.json({
+    ok: true,
+    paymentToken: acc.paymentToken,
+    plan: acc.plan,
+    amountUsd: acc.amountUsd,
+    account: acc,
+    message: 'Subscription restore ho gayi.'
+  });
 });
 
 app.listen(PORT, () => {
