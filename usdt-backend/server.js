@@ -1,6 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
 app.use(cors());
@@ -11,6 +13,8 @@ const BSC_RPC_URL = process.env.BSC_RPC_URL || 'https://bsc-dataseed.bnbchain.or
 const DEPOSIT_WALLET = '0xe88fc03654c834163fd54b9c3dacb7528a2b7f20'.toLowerCase();
 const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955'.toLowerCase();
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+
+const DB_FILE_PATH = path.join(__dirname, 'db.json');
 
 // Binance API keys (read-only deposit history ke liye)
 const BINANCE_API_KEY = (process.env.BINANCE_API_KEY || '').trim();
@@ -38,6 +42,51 @@ const PLAN_PRICES = {
 const verifiedPayments = new Map();
 const usedPaymentIds = new Set();
 const registeredAccounts = new Map();
+
+function loadDatabase() {
+  try {
+    if (!fs.existsSync(DB_FILE_PATH)) return;
+    const raw = fs.readFileSync(DB_FILE_PATH, 'utf8');
+    if (!raw.trim()) return;
+    const parsed = JSON.parse(raw);
+
+    if (Array.isArray(parsed.usedPaymentIds)) {
+      for (const id of parsed.usedPaymentIds) usedPaymentIds.add(String(id));
+    }
+
+    if (parsed.verifiedPayments && typeof parsed.verifiedPayments === 'object') {
+      for (const [k, v] of Object.entries(parsed.verifiedPayments)) {
+        if (v && typeof v === 'object') verifiedPayments.set(String(k), v);
+      }
+    }
+
+    if (parsed.registeredAccounts && typeof parsed.registeredAccounts === 'object') {
+      for (const [k, v] of Object.entries(parsed.registeredAccounts)) {
+        if (v && typeof v === 'object') registeredAccounts.set(String(k), v);
+      }
+    }
+  } catch (err) {
+    console.error('Database load error:', err.message || err);
+  }
+}
+
+function saveDatabase() {
+  try {
+    const payload = {
+      usedPaymentIds: Array.from(usedPaymentIds),
+      verifiedPayments: Object.fromEntries(verifiedPayments.entries()),
+      registeredAccounts: Object.fromEntries(registeredAccounts.entries()),
+      updatedAt: new Date().toISOString()
+    };
+    const tmpPath = `${DB_FILE_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
+    fs.renameSync(tmpPath, DB_FILE_PATH);
+  } catch (err) {
+    console.error('Database save error:', err.message || err);
+  }
+}
+
+loadDatabase();
 
 function normalizePaymentInput(input) {
   const raw = String(input || '').replace(/\s+/g, ' ').trim();
@@ -277,6 +326,8 @@ app.post('/api/verify-usdt', async (req, res) => {
       createdAt: Date.now()
     });
 
+    saveDatabase();
+
     return res.json({
       verified: true,
       paymentToken,
@@ -344,6 +395,7 @@ app.post('/api/subscription/register-account', (req, res) => {
   };
 
   registeredAccounts.set(cleanPhone, accountData);
+  saveDatabase();
 
   return res.json({
     ok: true,
