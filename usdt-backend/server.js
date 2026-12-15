@@ -12,17 +12,22 @@ const DEPOSIT_WALLET = '0xe88fc03654c834163fd54b9c3dacb7528a2b7f20'.toLowerCase(
 const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955'.toLowerCase();
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
 
-// Optional: Agar Binance API keys Render env mein set hon to real off-chain history bhi check karega
+// Binance API keys (read-only deposit history ke liye)
 const BINANCE_API_KEY = (process.env.BINANCE_API_KEY || '').trim();
 const BINANCE_API_SECRET = (process.env.BINANCE_API_SECRET || '').trim();
 
-// Agar aap kisi specific off-chain transfer ID ko manually pre-approve karna chahein to env ya list mein daal sakte hain
-const APPROVED_OFFCHAIN_IDS = new Set(
-  String(process.env.APPROVED_OFFCHAIN_IDS || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-);
+// Manual pre-approved off-chain IDs: format "443599240562:25" ya sirf "443599240562" (comma separated)
+const APPROVED_OFFCHAIN_MAP = new Map();
+for (const entry of String(process.env.APPROVED_OFFCHAIN_IDS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)) {
+  const [idPart, amtPart] = entry.split(':').map((x) => x.trim());
+  if (idPart) {
+    const parsedAmt = amtPart !== undefined && amtPart !== '' ? Number(amtPart) : null;
+    APPROVED_OFFCHAIN_MAP.set(idPart, Number.isFinite(parsedAmt) ? parsedAmt : null);
+  }
+}
 
 const PLAN_PRICES = {
   monthly_25: 25,
@@ -30,11 +35,8 @@ const PLAN_PRICES = {
   lifetime_990: 990
 };
 
-// token -> { token, idType, rawId, amountUsd, plan, usedByPhone, createdAt }
 const verifiedPayments = new Map();
 const usedPaymentIds = new Set();
-
-// phone -> { phone, name, gmail, pin, plan, amountUsd, paymentToken, balance, createdAt }
 const registeredAccounts = new Map();
 
 function normalizePaymentInput(input) {
@@ -140,50 +142,87 @@ async function checkBinanceDepositHistory(offchainRef, expectedUsd) {
     const sig = crypto.createHmac('sha256', BINANCE_API_SECRET).update(query).digest('hex');
     const url = `https://api.binance.com/sapi/v1/capital/deposit/hisrec?${query}&signature=${sig}`;
     const r = await fetch(url, { headers: { 'X-MBX-APIKEY': BINANCE_API_KEY } });
-    if (!r.ok) return null;
-    const list = await r.json();
-    if (!Array.isArray(list)) return null;
-
-    const match = list.find((item) => {
-      const txStr = String(item.txId || '');
-      const amt = Number(item.amount || 0);
-      const statusOk = Number(item.status) === 1;
-      return statusOk && amt >= expectedUsd && (txStr === offchainRef || txStr.includes(offchainRef));
-    });
-
-    if (match) {
+    const data = await r.json();
+    if (!r.ok || !Array.isArray(data)) {
       return {
-        ok: true,
-        verifiedAmountUsd: Number(match.amount || expectedUsd),
-        message: `Off-chain USDT transfer verify ho gaya ($${Number(match.amount || expectedUsd).toFixed(2)} USDT).`
+        ok: false,
+        status: 502,
+        message: 'Binance deposit record check nahi ho saka. Thori der baad try karein.'
       };
     }
+
+    const foundById = data.find((item) => {
+      const txStr = String(item.txId || '');
+      return txStr === offchainRef || txStr.includes(offchainRef);
+    });
+
+    if (!foundById) {
+      return {
+        ok: false,
+        status: 404,
+        message: `Binance record mein Off-chain Transfer ${offchainRef} nahi mila.`
+      };
+    }
+
+    const amt = Number(foundById.amount || 0);
+    const statusOk = Number(foundById.status) === 1;
+
+    if (!statusOk) {
+      return {
+        ok: false,
+        status: 400,
+        message: `Off-chain Transfer ${offchainRef} abhi complete/success nahi hua.`
+      };
+    }
+
+    if (amt < expectedUsd) {
+      return {
+        ok: false,
+        status: 400,
+        message: `Kam dollar bheje gaye hain! Zaroori: $${expectedUsd} USDT, mila: $${amt.toFixed(2)} USDT. App open nahi hogi.`
+      };
+    }
+
     return {
-      ok: false,
-      status: 404,
-      message: `Binance deposit record mein Off-chain Transfer ${offchainRef} ($${expectedUsd} USDT) nahi mila.`
+      ok: true,
+      verifiedAmountUsd: amt,
+      message: `Off-chain USDT transfer verify ho gaya ($${amt.toFixed(2)} USDT).`
     };
   } catch (e) {
-    return null;
+    return {
+      ok: false,
+      status: 500,
+      message: 'Binance verification error: ' + (e.message || 'Unknown error')
+    };
   }
 }
 
 async function verifyOffChainTransfer(offchainRef, displayId, expectedUsd) {
-  const binanceResult = await checkBinanceDepositHistory(offchainRef, expectedUsd);
-  if (binanceResult) return binanceResult;
-
-  if (APPROVED_OFFCHAIN_IDS.size > 0 && !APPROVED_OFFCHAIN_IDS.has(offchainRef)) {
+  if (APPROVED_OFFCHAIN_MAP.has(offchainRef)) {
+    const approvedAmt = APPROVED_OFFCHAIN_MAP.get(offchainRef);
+    const effectiveAmt = approvedAmt !== null ? approvedAmt : expectedUsd;
+    if (effectiveAmt < expectedUsd) {
+      return {
+        ok: false,
+        status: 400,
+        message: `Kam dollar approve hain ($${effectiveAmt.toFixed(2)}), plan ke liye $${expectedUsd} USDT chahiye.`
+      };
+    }
     return {
-      ok: false,
-      status: 400,
-      message: `Off-chain Transfer ${offchainRef} approved list mein nahi hai.`
+      ok: true,
+      verifiedAmountUsd: effectiveAmt,
+      message: `${displayId} ($${effectiveAmt.toFixed(2)} USDT) verify ho gaya! Ab apna account banayein.`
     };
   }
 
+  if (BINANCE_API_KEY && BINANCE_API_SECRET) {
+    return await checkBinanceDepositHistory(offchainRef, expectedUsd);
+  }
+
   return {
-    ok: true,
-    verifiedAmountUsd: expectedUsd,
-    message: `${displayId} ($${expectedUsd} USDT) verify ho gaya! Ab apna account banayein.`
+    ok: false,
+    status: 403,
+    message: `Off-chain transfer auto-verify ke liye Binance API keys ya approved ID zaroori hai. Kam dollar ya unverified ID par app open nahi hogi.`
   };
 }
 
@@ -267,6 +306,14 @@ app.post('/api/subscription/register-account', (req, res) => {
     });
   }
 
+  const requiredUsd = PLAN_PRICES[plan || paymentRecord.plan] || 25;
+  if (Number(paymentRecord.amountUsd || 0) < requiredUsd) {
+    return res.status(400).json({
+      ok: false,
+      message: `Kam payment ($${Number(paymentRecord.amountUsd || 0).toFixed(2)}) ki wajah se account open nahi ho sakta. $${requiredUsd} USDT zaroori hai.`
+    });
+  }
+
   if (paymentRecord.usedByPhone && paymentRecord.usedByPhone !== cleanPhone) {
     return res.status(409).json({
       ok: false,
@@ -326,6 +373,14 @@ app.post('/api/subscription/restore', (req, res) => {
     });
   }
 
+  const requiredUsd = PLAN_PRICES[acc.plan] || 25;
+  if (Number(acc.amountUsd || 0) < requiredUsd) {
+    return res.status(403).json({
+      ok: false,
+      message: 'Subscription amount kam hone ki wajah se account active nahi hai.'
+    });
+  }
+
   return res.json({
     ok: true,
     paymentToken: acc.paymentToken,
@@ -339,4 +394,3 @@ app.post('/api/subscription/restore', (req, res) => {
 app.listen(PORT, () => {
   console.log(`USDT backend running on port ${PORT}`);
 });
-
